@@ -12,9 +12,9 @@ Colour words map to the app's 24-colour palette: "blue trousers" = navy / blue /
 - **R02 (hard, never)** Black shoes with a brown belt, or brown shoes with a black belt, never. `s003`
 - **R03 (hard, formality)** Belt and shoes stay within one formality step of each other (thin dress belt with dress shoes, wide casual belt with casual shoes). `s003`
 - **R04 (soft, palette)** Basic belt colours are black and brown; another belt colour scores 0.4. `s003`
-- **R01b (hard, never)** Fabric belts (woven, canvas) never with dress shoes (derbies, oxfords, loafers): the shoe-by-belt matrix pairs them only with sneakers, chukkas and casual boots. `room-026`
+- **R01b (hard, never)** Fabric belts (woven, canvas) never with dress shoes (derbies, oxfords, loafers): the shoe-by-belt matrix pairs them only with sneakers, chukka boots and dark-brown casual shoes (the chart shows a boat shoe). `room-026`
 - **R01c (exemption)** White sneakers take any belt, fabric belts (woven, canvas) cross the leather families, and blue dress shoes take a black, dark-brown or blue belt; all are exempt from R01 and R02. `room-026`
-- The matrix as read from the photo (`room-026`): black oxfords → black leather; blue formal → black, dark brown, blue leather; brown derby → light brown; cognac loafer → light brown, cognac; dark brown casual → dark brown, cognac, grey canvas, print fabric; multi-colour sneaker → grey canvas, print fabric; oxblood formal → dark brown; tan chukka boots → light brown, grey canvas, print fabric; white sneaker → every belt.
+- The matrix as read from the photo (`room-026`): black oxfords → black leather; blue formal → black, dark brown, blue leather; brown derby → light brown; cognac loafer → light brown, cognac; dark brown casual (a boat shoe) → dark brown, cognac, grey canvas, print fabric; multi-colour sneaker → grey canvas, print fabric; oxblood formal → dark brown; tan chukka boots → light brown, grey canvas, print fabric; white sneaker → every belt.
 - Not representable, kept for the owner: unusual buckles only with jeans (`s003`), patent leather not with jeans (`s006`), buckle on the fly line, third hole (`s003`, `s004`).
 
 ## B. Trousers and tops: colour pairing
