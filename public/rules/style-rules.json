@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "credits": "Rules distilled from Polina's seminar deck 'Grooming - Fashion Consulting & Coaching' (built on Real Men Real Style and Gentleman's Gazette). Slide ids sNNN refer to the 2026-07-12 verbatim transcription; room-NNN to the second-session room photos.",
+  "credits": "Rules distilled from Polina's seminar deck 'Grooming - Fashion Consulting & Coaching' (sNNN, built on Real Men Real Style and Gentleman's Gazette) and from a second seminar deck shown in the room (room-NNN). Slide ids sNNN refer to the 2026-07-12 verbatim transcription; room-NNN to the second-session room photos.",
   "scoring": {
     "neutral": 0.5,
     "formalityCoherence": { "spread0": 1.0, "spread1": 1.0, "spread2": 0.6 }
