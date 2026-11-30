@@ -1,6 +1,6 @@
 # Style rules in plain words (for the owner's review)
 
-Source: Polina's seminar deck "Grooming - Fashion Consulting & Coaching" (built on Real Men Real Style and Gentleman's Gazette), transcribed verbatim on 2026-07-12 (`s001`-`s106`) and re-captured as 107 screenshots on 2026-11-03 (all matched, no new slides). Room photos of the second session are cited as `room-NNN`. They show a second seminar deck on the room TV, not Polina's deck (found 2026-11-29), so the credit names both. Every rule below cites its slide. Where the deck is silent the engine scores neutral (0.5); nothing here is invented.
+Source: Polina's seminar deck "Grooming - Fashion Consulting & Coaching" (built on Real Men Real Style and Gentleman's Gazette), transcribed verbatim on 2026-07-12 (`s001`-`s106`) and re-captured as 107 screenshots on 2026-11-03 (all matched, no new slides). Room photos of the second session are cited as `room-NNN`. They show a second seminar deck on the room TV, not Polina's deck (found 2026-11-29), so the credit names Polina's deck and "a second seminar deck shown in the room". Every rule below cites its slide. Where the deck is silent the engine scores neutral (0.5); nothing here is invented.
 
 Scores: a pair score near 1 means "the deck recommends this together", near 0 "the deck advises against it"; 0.5 is neutral. Hard rules reject an outfit outright. The weight of the whole style block in the final ranking is 40 %.
 
