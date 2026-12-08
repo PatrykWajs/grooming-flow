@@ -60,7 +60,8 @@ export function Wardrobe() {
         <Chip active={category === 'all'} onClick={() => setCategory('all')}>
           {t('common.all')}
         </Chip>
-        {data.taxonomy.categories.map((c) => (
+        {/* Sets are never predicted or offered any more (a set fills no outfit slot): the chip shows only for older items. */}
+        {data.taxonomy.categories.filter((c) => c.id !== 'sets' || counts.get(c.id)).map((c) => (
           <Chip key={c.id} active={category === c.id} onClick={() => setCategory(c.id)}>
             {label.category(c.id)} {counts.get(c.id) ? `· ${counts.get(c.id)}` : ''}
           </Chip>

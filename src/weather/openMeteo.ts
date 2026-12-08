@@ -57,6 +57,8 @@ export const openMeteo: WeatherProvider & Geocoder = {
       hourly: HOURLY.join(','),
       daily: DAILY.join(','),
       forecast_days: String(Math.min(16, Math.max(1, days))),
+      // Yesterday and the day before, for a late check-in (the arrays start with them; every read selects by date).
+      past_days: '2',
       timezone: 'auto',
     })
     const response = await fetch(`${FORECAST_URL}?${params}`, { signal })

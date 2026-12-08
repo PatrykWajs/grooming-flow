@@ -49,6 +49,7 @@
     "planHowMany": "How many days?",
     "planGo_one": "Plan {{count}} day",
     "planGo_other": "Plan {{count}} days",
+    "planNone": "No outfit fits this occasion on those days. Add clothes or pick another occasion.",
     "planDone_one": "{{count}} outfit planned",
     "planDone_other": "{{count}} outfits planned",
     "clearPlan": "Clear the plan",

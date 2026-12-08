@@ -122,6 +122,8 @@ export interface MomentRecord {
    * records migrated from v1, where every item was counted.
    */
   eligibleItemIds: string[] | null
+  /** Items this confirmation sent to the wash (undo brings them back); absent on older records. */
+  washedItemIds?: string[]
 }
 
 /** The v1 day record, kept for the schema migration and for restoring v1 backups. */

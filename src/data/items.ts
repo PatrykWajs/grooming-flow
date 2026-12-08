@@ -86,15 +86,17 @@ export async function saveItems(records: ItemRecord[]): Promise<void> {
 
 /**
  * Apply a user edit: the field is remembered as user-set, so a later
- * re-classification never overwrites it.
+ * re-classification never overwrites it. `derived` fields (a new type's warmth
+ * and formality) are written without that mark, so the next type change can
+ * set them again.
  */
-export async function userEditItem(id: string, patch: Partial<ItemRecord>): Promise<void> {
+export async function userEditItem(id: string, patch: Partial<ItemRecord>, derived: Partial<ItemRecord> = {}): Promise<void> {
   await db.transaction('rw', db.items, async () => {
     const item = await db.items.get(id)
     if (!item) return
     const edited = new Set(item.userEdited)
     for (const key of Object.keys(patch)) edited.add(key)
-    await db.items.put({ ...item, ...patch, userEdited: [...edited] })
+    await db.items.put({ ...item, ...derived, ...patch, userEdited: [...edited] })
   })
 }
 

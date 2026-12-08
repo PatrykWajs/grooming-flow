@@ -196,7 +196,8 @@ export async function loadDay(date: string, overrides: DayOverrides = {}): Promi
         data,
         { results: 6 },
       )
-      outfits = result.outfits
+      // No forecast for this window: the engine dressed for a mild placeholder day, so no weather line is shown.
+      outfits = weather ? result.outfits : result.outfits.map((o) => ({ ...o, reasons: o.reasons.filter((r) => r.key !== 'reason.weather') }))
       reason = result.reason
     } else reason = { key: 'reason.nothingEligible' }
     // The kept outfit leads, unless the caller is looking for alternatives.
@@ -293,6 +294,15 @@ export async function planAhead(days: number, occasionId: string): Promise<{ pla
   for (let i = 1; i <= count; i++) {
     const date = shiftDate(start, i)
     let records = await momentsOn(date)
+    // A moment an earlier plan made (not worn, no outfit kept by hand) takes the new plan's occasion.
+    records = await Promise.all(
+      records.map(async (m) => {
+        if (m.createdBy !== 'planner' || m.confirmedOutfitId || m.occasionId === occasionId) return m
+        const kept = m.plannedOutfitId ? await db.outfits.get(m.plannedOutfitId) : undefined
+        if (kept?.source === 'manual') return m
+        return (await updateMoment(m.id, { occasionId })) ?? m
+      }),
+    )
     if (records.length === 0) records = [await createMoment({ date, occasionId, createdBy: 'planner' })]
     for (const m of sortMoments(records, data, settings)) {
       if (m.confirmedOutfitId) continue // worn already: it is in the wear history
@@ -318,7 +328,12 @@ export async function planAhead(days: number, occasionId: string): Promise<{ pla
   let planned = 0
   for (const r of results) {
     const moment = toPlan.get(r.key)
-    if (!moment || !r.outfit) continue
+    if (!moment) continue
+    if (!r.outfit) {
+      // No outfit for a moment the planner made: drop it (it showed nowhere and blocked the next plan).
+      if (moment.createdBy === 'planner') await deleteMoment(moment.id)
+      continue
+    }
     if (moment.plannedOutfitId) await db.outfits.delete(moment.plannedOutfitId)
     const record = await saveOutfit(r.outfit, 'plan', JSON.stringify(r.outfit.reasons))
     await updateMoment(moment.id, { plannedOutfitId: record.id, weatherSnapshot: steps.find((s) => s.key === r.key)?.weather ?? null })

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { db, type ItemRecord } from '../../data/db'
 import { deleteItem, setStatus, userEditItem } from '../../data/items'
-import { defaultsFor } from '../../engine/taxonomy'
+import { defaultsFor, seasonsForWarmth } from '../../engine/taxonomy'
 import type { CategoryId } from '../../engine/types'
 import { Button, Card, Chip, Screen, Sheet } from '../components'
 import { formatDate, useBlobUrl, useEngineData, useLabel } from '../hooks'
@@ -28,11 +28,16 @@ export function ItemDetail({ id }: { id: string }) {
   }
 
   async function onType(subcategory: string, category: CategoryId) {
-    const next: Partial<ItemRecord> = { subcategory, category }
+    // The new type's warmth and formality follow the type (they were marked as
+    // user edits, so a second type change kept the first type's values).
+    const derived: Partial<ItemRecord> = {}
     const d = defaultsFor(data!.taxonomy, subcategory, item!.material)
-    if (!item!.userEdited.includes('warmth')) next.warmth = d.warmth
-    if (!item!.userEdited.includes('formality')) next.formality = d.formality
-    await userEditItem(id, next)
+    if (!item!.userEdited.includes('warmth')) {
+      derived.warmth = d.warmth
+      derived.seasons = seasonsForWarmth(d.warmth)
+    }
+    if (!item!.userEdited.includes('formality')) derived.formality = d.formality
+    await userEditItem(id, { subcategory, category }, derived)
   }
 
   async function remove() {

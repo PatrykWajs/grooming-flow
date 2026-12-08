@@ -54,8 +54,21 @@ export default function App() {
     if (settings.language !== 'auto' && !i18n.language.startsWith(settings.language)) void i18n.changeLanguage(settings.language)
   }, [settings, i18n])
 
+  // The onboarding gate reads the stored flag, not the live copy: "Start" saves
+  // the flag and opens Add clothes before the live copy updates, and the stale
+  // copy sent the first run back to screen 1 of the onboarding.
   useEffect(() => {
-    if (settings && !settings.onboarded && route.name !== 'onboarding') navigate({ name: 'onboarding' })
+    if (!settings) return
+    let current = true
+    void getSettings().then((stored) => {
+      if (!current) return
+      // Settings stays open before onboarding: a new phone restores its backup there.
+      if (!stored.onboarded && route.name !== 'onboarding' && route.name !== 'settings') navigate({ name: 'onboarding' })
+      else if (stored.onboarded && route.name === 'onboarding') navigate({ name: 'today' })
+    })
+    return () => {
+      current = false
+    }
   }, [settings, route.name])
 
   if (!settings || !data) {

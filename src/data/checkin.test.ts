@@ -97,6 +97,22 @@ describe('check-in per moment', () => {
     expect(items.get(w.polo.id)!.wearCount).toBe(1)
     expect(items.get(w.chinos.id)!.wearCount).toBe(1)
     expect(await db.wearEntries.count()).toBe(3)
+    // The shirt went to the wash with the first check-in and came back with its undo (QA review 2026-12-08).
+    expect(items.get(w.shirt.id)!.status).toBe('active')
+  })
+
+  it('undo brings back from the wash only what the check-in sent there', async () => {
+    const w = await wardrobe()
+    await db.items.put({ ...w.polo, status: 'wash' }) // in the wash before the check-in
+    const am = await createMoment({ date: DATE, occasionId: 'office' })
+    const o1 = outfit('o1', { base: w.shirt.id, bottoms: w.chinos.id, shoes: w.loafers.id })
+    await db.outfits.put(o1)
+    await confirmMoment(am.id, o1, office, mild, data, settings)
+    expect((await itemsById()).get(w.shirt.id)!.status).toBe('wash')
+    await unconfirmMoment(am.id)
+    const items = await itemsById()
+    expect(items.get(w.shirt.id)!.status).toBe('active')
+    expect(items.get(w.polo.id)!.status).toBe('wash')
   })
 
   it('deleting a confirmed moment reverses its counters', async () => {

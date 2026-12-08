@@ -120,6 +120,7 @@ export async function confirmMoment(momentId: string, outfit: OutfitRecord, occa
     const worn = new Set(outfit.itemIds)
     await db.wearEntries.bulkPut(outfit.itemIds.map((itemId) => ({ id: newId(), itemId, date: moment.date, outfitId: outfit.id })))
     const eligibleItemIds: string[] = []
+    const washedItemIds: string[] = []
     const updates = items.map((item) => {
       const firstWearToday = worn.has(item.id) && !wornElsewhere.has(item.id)
       const eligible =
@@ -127,7 +128,8 @@ export async function confirmMoment(momentId: string, outfit: OutfitRecord, occa
       if (eligible) eligibleItemIds.push(item.id)
       const wearsSinceWash = firstWearToday ? item.wearsSinceWash + 1 : item.wearsSinceWash
       const washAfter = settings.washDefaults[item.subcategory]
-      const toWash = firstWearToday && washAfter !== undefined && wearsSinceWash >= washAfter
+      const toWash = firstWearToday && washAfter !== undefined && wearsSinceWash >= washAfter && item.status !== 'wash'
+      if (toWash) washedItemIds.push(item.id)
       return {
         ...item,
         wearCount: item.wearCount + (firstWearToday ? 1 : 0),
@@ -138,7 +140,7 @@ export async function confirmMoment(momentId: string, outfit: OutfitRecord, occa
       }
     })
     await db.items.bulkPut(updates)
-    await db.moments.put({ ...moment, occasionId: occasion.id, weatherSnapshot: weather, confirmedOutfitId: outfit.id, confirmedAt: nowIso(), eligibleItemIds })
+    await db.moments.put({ ...moment, occasionId: occasion.id, weatherSnapshot: weather, confirmedOutfitId: outfit.id, confirmedAt: nowIso(), eligibleItemIds, washedItemIds })
   })
 }
 
@@ -160,6 +162,7 @@ export async function unconfirmMoment(momentId: string): Promise<void> {
       if (!prev || e.date > prev) lastByItem.set(e.itemId, e.date)
     }
     const counted = moment.eligibleItemIds === null ? null : new Set(moment.eligibleItemIds)
+    const washed = new Set(moment.washedItemIds ?? [])
     const items = await db.items.toArray()
     await db.items.bulkPut(
       items.map((item) => {
@@ -171,10 +174,12 @@ export async function unconfirmMoment(momentId: string): Promise<void> {
           lastWorn: wornIds.has(item.id) ? (lastByItem.get(item.id) ?? null) : item.lastWorn,
           eligibleDays: Math.max(0, item.eligibleDays - (undoEligible ? 1 : 0)),
           wearsSinceWash: undoWear ? Math.max(0, item.wearsSinceWash - 1) : item.wearsSinceWash,
+          // Back from the wash when this confirmation sent it there.
+          status: washed.has(item.id) && item.status === 'wash' ? ('active' as const) : item.status,
         }
       }),
     )
-    await db.moments.put({ ...moment, confirmedOutfitId: null, confirmedAt: null, eligibleItemIds: [] })
+    await db.moments.put({ ...moment, confirmedOutfitId: null, confirmedAt: null, eligibleItemIds: [], washedItemIds: [] })
   })
 }
 

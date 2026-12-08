@@ -67,6 +67,7 @@ export function Today() {
         .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt)),
     [around, today],
   )
+  const plannerMoments = (around ?? []).some((m) => m.date > today && m.createdBy === 'planner' && !m.confirmedOutfitId)
   const comingIds = coming.map((m) => m.plannedOutfitId as string).join(',')
   const comingOutfits = useLiveQuery(async (): Promise<OutfitRecord[]> => (comingIds ? db.outfits.where('id').anyOf(comingIds.split(',')).toArray() : []), [comingIds])
   const outfitsById = useMemo(() => new Map((comingOutfits ?? []).map((o) => [o.id, o])), [comingOutfits])
@@ -106,7 +107,8 @@ export function Today() {
     setPlanOpen(false)
     await act(async () => {
       const result = await planAhead(planDays, occasionId)
-      toast(t('today.planDone', { count: result.planned }), 'success')
+      if (result.planned === 0) toast(t('today.planNone'), 'error')
+      else toast(t('today.planDone', { count: result.planned }), 'success')
     })
   }
 
@@ -348,7 +350,7 @@ export function Today() {
             <Button onClick={() => void onPlan()} disabled={busy}>
               {t('today.planGo', { count: planDays })}
             </Button>
-            {coming.length > 0 && (
+            {(coming.length > 0 || plannerMoments) && (
               <Button tone="ghost" onClick={() => void onClearPlan()} disabled={busy}>
                 {t('today.clearPlan')}
               </Button>

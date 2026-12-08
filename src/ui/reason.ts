@@ -55,6 +55,11 @@ export function composeReason(reasons: Reason[], t: TFunction, labels: Labels, i
     }
   }
   if (parts.length === 0) return ''
+  // The weather line leads ("14–18 °C, cool: …"); without it the parts are a plain list.
+  if (reasons[0]?.key !== 'reason.weather') {
+    const text = parts.join('; ')
+    return `${text.charAt(0).toLocaleUpperCase()}${text.slice(1)}.`
+  }
   const [first, ...rest] = parts
   return rest.length ? `${first}: ${rest.join('; ')}.` : `${first}.`
 }
