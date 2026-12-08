@@ -6,7 +6,7 @@ Free, local-first wardrobe assistant. Add your clothes, say where you're going, 
 - Final address, once the GitHub organisation exists: `https://groomingflow.github.io/` (same code, `BASE_PATH=/`)
 - Brief: *Grooming Flow — Product Brief* (Claude Doc, 2026-11-03). Everything here follows it; deviations are listed under **Decisions**.
 
-## Status (phase 1, checked 2026-12-08)
+## Status (phase 1, checked 2026-12-08 evening)
 
 | Milestone | State |
 | --- | --- |
@@ -14,7 +14,7 @@ Free, local-first wardrobe assistant. Add your clothes, say where you're going, 
 | M1 Style rules from the owner's slides | done: `public/rules/style-rules.md` (plain words, slide ids: R01–R57 plus R01b and R01c) + `style-rules.json` (77 engine entries) + unit tests. 2026-11-30: R01b names the boat shoe of the shoe-by-belt chart (`room-026`), engine unchanged; the credit names a second seminar deck for the four `room-NNN` rules. 2026-12-08: R50–R57 from the second deck (belt shades, watch strap, colour-wheel pairs, brown-suit ties, linen, polyester in heat), all soft scores |
 | M2 Add clothes (capture, on-device classification, colour, duplicates, review cards) | built; a card is the cutout on white plus its name; *Change* opens type and colour, nothing else to fill in. Reload-safe since 2026-11-03: the batch is kept on disk and resumes (`smoke-resume.py`) |
 | M3 Wardrobe + item page | built (photo on white, in the wash, worn count, change type or colour, delete) |
-| M4 Today + check-in (weather bands, occasions, engine, swap, another one, "I'll wear this") | built; engine covered by 57 tests incl. a 90-day fairness simulation |
+| M4 Today + check-in (weather bands, occasions, engine, swap, another one, "I'll wear this") | built; 74 tests incl. a 90-day fairness simulation. 2026-12-08: an independent QA review (21 findings) led to fixes for cold days with a small wardrobe, suits in every weather, rain with nothing else to wear, swap on outfits with a tie or accessory, accessories without their garment, a coat on cold office days, the gym, the first-run onboarding loop, undo from the wash, stuck plans, a second type change and yesterday's weather; each fix has a test that fails on the old code |
 | M4b Several outfits per day, plan 1–14 days ahead | built; "Going somewhere else later?" adds the second outfit, the plan sheet fills the next days (see **How you use it**) |
 | M5 History (calendar with every outfit of a day, late check-in for yesterday) | built |
 | M6 Settings + backup (location, language, zip export/restore, delete all, privacy note) | built |
@@ -69,7 +69,7 @@ Final rank = 0.40 style + 0.35 rotation + 0.15 recency + 0.10 user signals + sma
 
 | Criterion | Phase | Status |
 | --- | --- | --- |
-| Bulk-upload 30 photos, a card each within 3 min on WebGPU, ≥ 80 % category accuracy on the fixture set | 1 | pipeline built; timing and accuracy to be measured on the owner's wardrobe (`fixtures-private/`, gitignored) |
+| Bulk-upload 30 photos, a card each within 3 min on WebGPU, ≥ 80 % category accuracy on the fixture set | 1 | pipeline built. 2026-12-08, the real app in headless Chromium (WASM, no GPU) on 28 shop photos: category right on 25 of 28 (89 %), about 9 s a photo after the first, dark navy and dark brown read correctly on 5 of 7 dark items (`scripts/benchmark-classifier.py`); the owner's own wardrobe (`fixtures-private/`, gitignored) is still to be measured |
 | A corrected field persists and is never overwritten by a later model run | 1 | implemented (`userEdited`), unit-level |
 | Today shows a weather- and occasion-correct outfit with a reason; swap, shuffle, lock without reload | 1 | implemented |
 | Evening occasion dressed for the evening feels-like; rainy cool day never suede or canvas | 1 | tested (`recommend.test.ts`, `weather.test.ts`) |
@@ -81,7 +81,7 @@ Final rank = 0.40 style + 0.35 rotation + 0.15 recency + 0.10 user signals + sma
 | Backup exports a zip; restore on a second device reproduces everything | 1 | implemented; cross-device round-trip to verify on phones |
 | Works in airplane mode after first use; forecast age shown | 1 | precache + cached forecast implemented; airplane test pending |
 | Lighthouse PWA passes; installs on iOS and Android | 1 | manifest + service worker; audits pending |
-| No network request other than model download and weather | 1 | by construction (model runtime from jsDelivr, models from Hugging Face, weather from Open-Meteo); DevTools audit pending |
+| No network request other than model download and weather | 1 | measured 2026-12-08 by `scripts/benchmark-classifier.py`: only the app origin, huggingface.co, us.aws.cdn.hf.co, cdn.jsdelivr.net, and Open-Meteo on Today |
 | Greek and English complete, device language on first run | 1 | implemented |
 | WCAG AA contrast, 44 px targets | 1 | tokens chosen for 4.5:1; manual audit pending |
 | Landing page explains install on iPhone and Android in both languages | 1 | implemented (pictures pending) |
@@ -112,4 +112,5 @@ Code MIT. Style rules distilled from Polina's Grooming seminar deck (`sNNN`, bui
 - Real-phone pass (iPhone and Android): install, model download time, classification time per photo, storage persistence, airplane mode, backup round-trip.
 - Classifier benchmark on the owner's wardrobe (`fixtures-private/<category>/<subcategory>/*.jpg`).
 - Landing page screenshots; Lighthouse and accessibility audits.
+- Deferred findings of the 2026-12-08 QA review: a coat over tailoring (needs a second outer slot and an owner answer), hot-day office outfits that prefer a T-shirt, belts and hoodies (style tuning), rules data cleanups, belt and shoe colour on small glossy items, the weight of `avoid` rules, a deleted item's wear history, and `lastBackupAt` after a restore.
 - WASM threads need cross-origin isolation (a `coi-serviceworker`-style shim on GitHub Pages); not shipped yet, so WASM runs single-threaded.
