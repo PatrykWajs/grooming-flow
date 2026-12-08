@@ -1,10 +1,10 @@
 {
-  "app": { "name": "Grooming Flow", "tagline": "Add your clothes. Say where you're going. Get the outfit.", "updateReady": "A new version is ready.", "updateNow": "Reload" },
+  "app": { "name": "Grooming Flow", "updateReady": "A new version is ready.", "updateNow": "Reload" },
   "nav": { "main": "Main", "today": "Today", "wardrobe": "Wardrobe", "history": "History", "settings": "Settings" },
   "common": {
-    "yes": "yes", "no": "no", "unknown": "unknown", "cancel": "Cancel", "save": "Save", "delete": "Delete", "back": "Back", "close": "Close",
-    "done": "Done", "edit": "Edit", "retry": "Retry", "loading": "Loading…", "offline": "Offline", "undo": "Undo", "next": "Next", "skip": "Skip",
-    "all": "All", "none": "None", "optional": "optional", "days_one": "{{count}} day", "days_other": "{{count}} days"
+    "delete": "Delete", "back": "Back", "close": "Close",
+    "done": "Done", "loading": "Loading…", "undo": "Undo", "next": "Next",
+    "all": "All", "days_one": "{{count}} day", "days_other": "{{count}} days"
   },
   "slots": { "base": "Top", "layer": "Layer", "outer": "Outerwear", "bottoms": "Bottoms", "shoes": "Shoes", "belt": "Belt", "accessory-1": "Accessory", "accessory-2": "Accessory", "tie": "Tie" },
   "weekday": { "0": "Sunday", "1": "Monday", "2": "Tuesday", "3": "Wednesday", "4": "Thursday", "5": "Friday", "6": "Saturday" },
