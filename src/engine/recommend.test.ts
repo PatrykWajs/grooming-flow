@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptySignals, makeContext } from './context'
 import { makeDay, makeFixtureWardrobe } from './fixtures'
-import { isEligible, outfitInsulation, recommend } from './recommend'
+import { isEligible, outfitInsulation, recommend, weatherSoft } from './recommend'
 import { loadEngineData } from './testing/loadData'
 import { summariseWindow, windowHours } from './weather'
 
@@ -26,6 +26,16 @@ describe('recommend', () => {
     expect(first.slots.shoes).toBeTruthy()
     expect(first.slots.belt).toBeTruthy()
     expect(first.reasons[0].key).toBe('reason.weather')
+  })
+
+  it('a synthetic shirt scores lower on a hot day, except at the gym (G2 p11)', () => {
+    const weather = windowFor('2026-07-15', { low: 26, high: 34 }, 'casual')
+    expect(['hot', 'heatwave']).toContain(weather.band)
+    const shirt = wardrobe.find((i) => i.role === 'base')!
+    const cotton = { ...shirt, material: 'cotton' as const }
+    const synthetic = { ...shirt, material: 'synthetic' as const }
+    expect(weatherSoft(synthetic, weather, occasion('casual'), data)).toBeLessThan(weatherSoft(cotton, weather, occasion('casual'), data))
+    expect(weatherSoft(synthetic, weather, occasion('gym'), data)).toBe(weatherSoft({ ...shirt, material: 'other' as const }, weather, occasion('gym'), data))
   })
 
   it('never proposes suede or canvas on a rainy cool day and requires a water-resistant coat', () => {

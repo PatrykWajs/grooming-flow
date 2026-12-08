@@ -165,7 +165,7 @@ export function outfitInsulation(items: EngineItem[]): number {
   return Math.max(...layers.map((i) => i.warmth)) + 0.5 * (layers.length - 1)
 }
 
-function weatherSoft(item: EngineItem, weather: WeatherWindow, occasion: Occasion, data: EngineData): number {
+export function weatherSoft(item: EngineItem, weather: WeatherWindow, occasion: Occasion, data: EngineData): number {
   const sets = data.weatherRules.sets
   const palette = data.palette
   let score = 0
@@ -174,6 +174,8 @@ function weatherSoft(item: EngineItem, weather: WeatherWindow, occasion: Occasio
     if (isLight(palette, item.colourPrimary) && item.role !== 'shoes') score += 0.1
     if (item.material === 'linen') score += 0.15
     if (item.material === 'cotton') score += 0.05
+    // R57 (G2 p11): polyester suits hot days less; gym wear is exempt.
+    if (item.material === 'synthetic' && occasion.id !== 'gym' && (item.role === 'base' || item.role === 'layer' || item.role === 'bottoms')) score -= 0.1
     if (item.subcategory === 'sunglasses') score += 0.1
     if (flags.includes('sun') && item.colourPrimary === 'black' && (item.role === 'base' || item.role === 'layer')) score -= 0.15
   }

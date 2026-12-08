@@ -1,6 +1,6 @@
 # Style rules in plain words (for the owner's review)
 
-Source: Polina's seminar deck "Grooming - Fashion Consulting & Coaching" (built on Real Men Real Style and Gentleman's Gazette), transcribed verbatim on 2026-07-12 (`s001`-`s106`) and re-captured as 107 screenshots on 2026-11-03 (all matched, no new slides). Room photos of the second session are cited as `room-NNN`. They show a second seminar deck on the room TV, not Polina's deck (found 2026-11-29), so the credit names Polina's deck and "a second seminar deck shown in the room". Every rule below cites its slide. Where the deck is silent the engine scores neutral (0.5); nothing here is invented.
+Source: Polina's seminar deck "Grooming - Fashion Consulting & Coaching" (built on Real Men Real Style and Gentleman's Gazette), transcribed verbatim on 2026-07-12 (`s001`-`s106`) and re-captured as 107 screenshots on 2026-11-03 (all matched, no new slides). Room photos of the second session are cited as `room-NNN`. They show a second seminar deck on the room TV, not Polina's deck (found 2026-11-29), so the credit names Polina's deck and "a second seminar deck shown in the room". Rules R50-R57 (added 2026-12-08) cite the pages of that second deck as `Gn pNN` (module and page). Every rule below cites its slide. Where the deck is silent the engine scores neutral (0.5); nothing here is invented.
 
 Scores: a pair score near 1 means "the deck recommends this together", near 0 "the deck advises against it"; 0.5 is neutral. Hard rules reject an outfit outright. The weight of the whole style block in the final ranking is 40 %.
 
@@ -88,9 +88,26 @@ Colour words map to the app's 24-colour palette: "blue trousers" = navy / blue /
 
 Shirt and trouser fit (`s061`-`s063`, `s076`, `s089`, `s090`), jacket sleeves and buttoning (`s095`, `s096`), slim versus relaxed blazer (`s094`), V-necks for short men and body types (`s078`, `s097`), tops worn untucked (`s079`), fabric choice and polyester (`s080`, `s092`, `s093`), owning a tailored suit (`s087`), the style pyramid (`s088`), sleeve roll (`s083`), knitwear care (`s084`), garment care (`room-042`-`room-044`), shopping tips (`s106`), the psychology of dress and the liking factor (`s057`-`s059`, `s064`, `s073`, `s075`, `room-004`, `room-005`, `room-012`).
 
+## J. From the second deck (added 2026-12-08, all soft)
+
+- **R50 (pair, soft)** Belt shades from the shoe-by-belt grid: a brown derby takes a light-brown belt (0.9), not dark brown (0.3); oxblood formal shoes take dark brown (0.9), not light brown (0.3); dark-brown casual shoes (loafers, chukkas, work boots) take dark brown (0.9), not light brown (0.3); tan chukka boots take light brown (0.9) or a fabric belt (0.85), not dark brown (0.3). Light brown = `tan`. The cognac column and the cognac-loafer row are left out: the palette has no cognac colour. Soft scores, because the colour mapper may confuse brown shades. `G3 p152`
+- **R51 (pair, soft)** A leather watch strap matches the shoes: black with black, brown with brown (0.85); the reverse scores 0.35. Only watches whose material is leather; a steel watch stays neutral. `G5 p54`
+- **R52 (pair 0.8)** Complementary colours: a blue or navy jacket with an orange tie; a brown suit with a green tie (the pair is printed, jacket and tie come from the photos). `G4 p14`
+- **R53 (pair 0.8)** Triadic: navy trousers with a deep-red (red or burgundy) shirt. `G4 p13`
+- **R54 (pair)** Monochromatic: a navy jacket with a light-blue shirt (0.85). Analogous: a pink shirt with a purple tie (0.8). From the photos. `G4 p11`, `G4 p12`
+- **R55 (pair 0.85)** A brown suit takes a burgundy or a navy tie. `G4 p32`
+- **R56 (formality adjust)** A linen shirt is half a step more casual (-0.5): "casual summer wear". `G2 p10`
+- **R57 (weather, soft)** On hot days a synthetic top or trousers scores 0.1 lower: polyester "suits hot days less". Gym wear is exempt. Lives in the engine's weather code, not in the JSON. `G2 p11`
+
 ## I. Open points for the owner
 
 1. R23: stop at two patterned items (engine) or allow three as the deck does "with care"?
 2. R40: should a trench over a suit be rejected outright instead of scoring 0.4?
 3. The shoe-by-belt matrix (`room-026`) is read from the photo and encoded in R01/R02; confirm the two-family simplification (black family, brown family) is enough, or ask for the full nine-by-seven grid.
 4. Any house rule the deck does not carry (for example a colour you never wear) goes in as a new numbered rule with `slide: "owner"`.
+
+5. R27 against `G4 p62`, `G4 p68`: the second deck shows a suit with a T-shirt and white sneakers; the app rejects that spread. Keep the rule or allow it?
+6. R21 against `G4 p9`, `G3 p50`-`G3 p54`: the second deck treats shorts as normal ultra-casual wear; the app avoids them (0.3). Which deck wins?
+7. R42 against `G3 p152`, `G3 p63`: the second deck shows blue dress shoes; the app scores them 0.4. Raise them?
+8. R47 against `G4 p36`: the second deck captions a black tie and a brown tie with a burgundy suit; the app's tie colours have neither.
+9. The palette has no cognac and the taxonomy has no boat shoe (`G3 p152`): add them? A boat shoe filed as a loafer gets R01b, which rejects the fabric belts the grid allows for it.

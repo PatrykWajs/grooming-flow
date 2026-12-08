@@ -69,6 +69,53 @@ describe('style rules from the deck', () => {
     expect(checkHardRules([navyChinos, whiteShirt, chukkas, blackWoven], data.rules, data.palette, 'casual', true).ok).toBe(true)
   })
 
+  it('belt shades follow the shoe-by-belt grid, as soft scores (G3 p152)', () => {
+    const belt = (id: string, colourPrimary: EngineItem['colourPrimary']) => item({ ...brownBelt, id, colourPrimary })
+    const shoes = (id: string, subcategory: EngineItem['subcategory'], colourPrimary: EngineItem['colourPrimary'], formality = 3) =>
+      item({ id, subcategory, role: 'shoes', category: 'shoes', colourPrimary, material: 'leather', formality })
+    const pairs = (s: EngineItem, b: EngineItem) => styleScore([s, b], data.rules, data.palette, 'casual').pairs
+    const brownDerby = shoes('derby', 'derbies-oxfords', 'brown')
+    expect(pairs(brownDerby, belt('tan', 'tan'))).toBeGreaterThan(pairs(brownDerby, belt('dk', 'dark-brown')))
+    const oxblood = shoes('oxblood', 'derbies-oxfords', 'burgundy')
+    expect(pairs(oxblood, belt('dk', 'dark-brown'))).toBeGreaterThan(pairs(oxblood, belt('tan', 'tan')))
+    const dkLoafers = shoes('dk-loafers', 'loafers', 'dark-brown')
+    expect(pairs(dkLoafers, belt('dk', 'dark-brown'))).toBeGreaterThan(pairs(dkLoafers, belt('tan', 'tan')))
+    const tanChukkas = shoes('chukkas', 'chukka-boots', 'tan')
+    expect(pairs(tanChukkas, belt('tan', 'tan'))).toBeGreaterThan(pairs(tanChukkas, belt('dk', 'dark-brown')))
+    // soft only: the brown-family match still passes the hard rules
+    expect(checkHardRules([navyChinos, whiteShirt, dkLoafers, belt('tan', 'tan')], data.rules, data.palette, 'casual', true).ok).toBe(true)
+  })
+
+  it('a leather watch strap matches the shoes (G5 p54)', () => {
+    const watch = (colourPrimary: EngineItem['colourPrimary']) =>
+      item({ id: `watch-${colourPrimary}`, subcategory: 'watch-dress', role: 'accessory', category: 'accessories', colourPrimary, material: 'leather', formality: 4 })
+    const pairs = (w: EngineItem, s: EngineItem) => styleScore([w, s], data.rules, data.palette, 'office').pairs
+    expect(pairs(watch('black'), blackOxfords)).toBeGreaterThan(pairs(watch('brown'), blackOxfords))
+    expect(pairs(watch('brown'), brownLoafers)).toBeGreaterThan(pairs(watch('black'), brownLoafers))
+    const steel = item({ ...watch('black'), id: 'watch-steel', material: 'other' })
+    expect(pairs(steel, brownLoafers)).toBeGreaterThan(pairs(watch('black'), brownLoafers))
+    expect(pairs(steel, brownLoafers)).toBeLessThan(pairs(watch('brown'), brownLoafers))
+  })
+
+  it('colour-wheel pairs from the second deck score as recommended (G4 p11-p14, p32)', () => {
+    const jacket = (colourPrimary: EngineItem['colourPrimary'], subcategory: EngineItem['subcategory'] = 'blazer') =>
+      item({ id: `jacket-${colourPrimary}`, subcategory, role: 'outer', category: 'outerwear', colourPrimary, formality: 4 })
+    const tie = (colourPrimary: EngineItem['colourPrimary']) =>
+      item({ id: `tie-${colourPrimary}`, subcategory: 'tie', role: 'accessory', category: 'accessories', colourPrimary, formality: 5 })
+    const pairs = (x: EngineItem, y: EngineItem) => styleScore([x, y], data.rules, data.palette, 'smart').pairs
+    expect(pairs(jacket('navy'), tie('orange'))).toBeGreaterThan(0.75)
+    expect(pairs(jacket('brown', 'suit-jacket'), tie('green'))).toBeGreaterThan(0.75)
+    expect(pairs(jacket('brown', 'suit-jacket'), tie('burgundy'))).toBeGreaterThan(0.8)
+    expect(pairs(jacket('navy'), item({ ...whiteShirt, id: 'lb', colourPrimary: 'light-blue' }))).toBeGreaterThan(0.8)
+    expect(pairs(item({ ...whiteShirt, id: 'pink', colourPrimary: 'pink' }), tie('purple'))).toBeGreaterThan(0.75)
+    expect(pairs(navyChinos, item({ ...whiteShirt, id: 'red', colourPrimary: 'burgundy' }))).toBeGreaterThan(0.75)
+  })
+
+  it('a linen shirt is half a step more casual (G2 p10)', () => {
+    const linen = item({ ...whiteShirt, id: 'linen', material: 'linen' })
+    expect(effectiveFormality(linen, data.rules, data.palette)).toBe(effectiveFormality(whiteShirt, data.rules, data.palette) - 0.5)
+  })
+
   it('three patterned items break the pattern limit (room-014)', () => {
     const a = item({ ...whiteShirt, id: 'a', pattern: 'stripe' })
     const b = item({ id: 'b', subcategory: 'sweater', role: 'layer', category: 'tops', colourPrimary: 'navy', pattern: 'check', material: 'knit' })
