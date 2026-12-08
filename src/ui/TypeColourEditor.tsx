@@ -37,7 +37,8 @@ export function TypeColourEditor({
             onType(sub, category)
           }}
         >
-          {data.taxonomy.categories.map((c) => (
+          {/* A whole suit or tracksuit fills no outfit slot: the group shows only for an item that already has that type. */}
+          {data.taxonomy.categories.filter((c) => c.id !== 'sets' || c.subcategories.some((s) => s.id === subcategory)).map((c) => (
             <optgroup key={c.id} label={label.category(c.id)}>
               {c.subcategories.map((s) => (
                 <option key={s.id} value={s.id}>

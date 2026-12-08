@@ -91,9 +91,17 @@ async function loadSegmenter(models: ModelsConfig) {
   return segmenter
 }
 
+/**
+ * Labels the classifier never returns: a whole suit or tracksuit in one photo
+ * fills no outfit slot, so the photo is named by its jacket or its top instead
+ * (the trousers are added as their own photo).
+ */
+const NOT_PREDICTED = new Set(['sets', 'suit', 'tracksuit'])
+
 function cosineTop(embedding: Float32Array | number[], labels: Record<string, number[]>, top = 5): Scored[] {
   const scored: Scored[] = []
   for (const [id, vector] of Object.entries(labels)) {
+    if (NOT_PREDICTED.has(id)) continue
     let dot = 0
     for (let i = 0; i < vector.length; i++) dot += embedding[i] * vector[i]
     scored.push({ id, score: dot })
