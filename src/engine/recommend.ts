@@ -75,6 +75,12 @@ function windowLengthHours(occasion: Occasion): number {
 export function dayTemplate(weather: WeatherWindow, occasion: Occasion, data: EngineData): SlotTemplate[] {
   let template = resolveTemplate(data.templates, weather.band, occasion.id)
   if (weather.band === 'heatwave') template = template.filter((s) => s.id !== 'layer' && s.id !== 'outer')
+  // An occasion that requires a suit keeps its jacket slot in every band (the
+  // hot and heatwave templates have no outer slot).
+  if (occasionRule<boolean>(occasion, 'requireSuit') && !template.some((s) => s.id === 'outer')) {
+    const accept = (data.templates.occasions[occasion.id]?.outerAccept as string[] | undefined) ?? ['suit-jacket']
+    template.splice(template.findIndex((s) => s.id === 'bottoms'), 0, { id: 'outer', accept: [...accept], required: true })
+  }
   const rain = weather.flags.includes('rain')
   if (rain && (weather.band === 'cool' || weather.band === 'cold')) {
     const outer = template.find((s) => s.id === 'outer')
@@ -109,7 +115,13 @@ export function isEligible(
   const [, maxWarmth] = allowedWarmth(weather.band, data.weatherRules, weather.flags)
   const heatwave = weather.band === 'heatwave'
   const noWarmthCheck = item.role === 'belt' || item.role === 'accessory'
-  if (!noWarmthCheck) {
+  const hotBand = heatwave || weather.band === 'hot'
+  // A required suit is worn in any heat; the outfit check skips its warmth cap too.
+  const suitInHeat = hotBand && occasionRule<boolean>(occasion, 'requireSuit') && ['suit-jacket', 'suit-trousers'].includes(item.subcategory)
+  if (hotBand && item.role === 'shoes') {
+    // Loafers and leather shoes are summer shoes (taxonomy warmth 3); only boots sit out the heat.
+    if (data.weatherRules.sets.boots.includes(item.subcategory) || item.warmth > 3) return false
+  } else if (!noWarmthCheck && !suitInHeat) {
     // Per item only the extremes are excluded (a shirt is worn under a knit
     // and a coat in January); the outfit's insulation is checked as a whole,
     // see outfitInsulation().
@@ -341,8 +353,19 @@ export function recommend(ctx: RecommendContext, data: EngineData, options: Reco
     candidates.set(item.id, { item, rotation: rot, recency: rec, signals: sig, weather: wea, single, noise: seededNoise(settings.seed, item.id) })
   }
 
-  // 2. Slots (accessories expanded to two optional slots).
+  // 2. Slots (accessories expanded to two optional slots). A tie slot is filled
+  // whenever the wardrobe holds an eligible tie (an optional slot stayed empty:
+  // one more item lowers the mean of the style scores).
+  const tieSlot = template.find((s) => s.id === 'tie')
+  if (tieSlot && eligible.some((i) => slotAccepts(tieSlot, i))) tieSlot.required = true
   const slots = expandSlots(template)
+
+  // A suit's own trousers: pieces linked by setId, or, when the app has no link
+  // (simple mode sets none), suit trousers of the jacket's colour.
+  const suitTrousersFor = (jacket: EngineItem): EngineItem[] =>
+    eligible.filter(
+      (i) => i.subcategory === 'suit-trousers' && (jacket.setId ? i.setId === jacket.setId : !i.setId && i.colourPrimary === jacket.colourPrimary),
+    )
 
   // 3. Candidates per slot, pre-ranked by their single-item score.
   const lockedItems = ctx.items.filter((i) => signals.locked.has(i.id))
@@ -399,17 +422,26 @@ export function recommend(ctx: RecommendContext, data: EngineData, options: Reco
   const isComplete = (state: BeamState, tolerance: number): boolean => {
     if (!requiredSlots.every((id) => state.slots[id])) return false
     if (!checkHardRules(state.items, data.rules, data.palette, occasion.id, true).ok) return false
+    // Suit pieces stay together: linked trousers only with their jacket; an
+    // unlinked pair of suit pieces only in the same colour. Unlinked suit
+    // trousers also serve as dress trousers.
     const suitTrousers = state.items.find((i) => i.subcategory === 'suit-trousers')
-    if (suitTrousers && !state.items.some((i) => i.setId && i.setId === suitTrousers.setId && i.role === 'outer')) return false
-    if (occasionRule<boolean>(occasion, 'requireSuit')) {
-      const outer = state.items.find((i) => i.role === 'outer')
-      if (!outer || outer.subcategory !== 'suit-jacket') return false
+    const suitJacket = state.items.find((i) => i.subcategory === 'suit-jacket')
+    if (suitTrousers?.setId && !state.items.some((i) => i.setId === suitTrousers.setId && i.role === 'outer')) return false
+    if (suitTrousers && suitJacket && !suitTrousers.setId && !suitJacket.setId && suitTrousers.colourPrimary !== suitJacket.colourPrimary) return false
+    const requireSuit = occasionRule<boolean>(occasion, 'requireSuit')
+    if (requireSuit) {
+      if (!suitJacket || state.items.find((i) => i.role === 'outer') !== suitJacket) return false
+      // The jacket's own trousers when the wardrobe has them.
+      const own = suitTrousersFor(suitJacket)
+      if (own.length && !own.some((i) => i.id === state.slots.bottoms)) return false
     }
     const f = meanFormality(state.items, data)
     if (f < fMin - tolerance || f > fMax + tolerance) return false
     const insulation = outfitInsulation(state.items)
     const bandWarmth = data.weatherRules.bandWarmth[weather.band]
-    if (insulation < bandWarmth - 2 || insulation > bandWarmth + 2) return false
+    const heatSuit = requireSuit && (weather.band === 'hot' || weather.band === 'heatwave')
+    if (insulation < bandWarmth - 2 || (insulation > bandWarmth + 2 && !heatSuit)) return false
     const ids = state.items.map((i) => i.id)
     if (ctx.recentOutfits.some((past) => sameOutfit(past, ids))) return false
     return true
@@ -423,12 +455,19 @@ export function recommend(ctx: RecommendContext, data: EngineData, options: Reco
   // An outfit needs a top, bottoms and shoes; a relaxed slot without a single
   // candidate means the wardrobe cannot dress this day.
   const CORE = ['base', 'bottoms', 'shoes']
-  const missingCore = CORE.filter((s) => slots.some((slot) => slot.id === s) && !finals.some((state) => state.slots[s]))
-  if (finals.length === 0 || missingCore.length > 0) {
-    if (eligible.length === 0) return { outfits: [], reason: { key: 'reason.nothingEligible' } }
-    if (missingCore.length > 0) return { outfits: [], reason: { key: 'reason.missingSlots', params: { slots: missingCore.join(',') } } }
+  if (eligible.length === 0) return { outfits: [], reason: { key: 'reason.nothingEligible' } }
+  if (finals.length === 0) {
+    // Name what is really missing: the required slots no eligible item can fill
+    // (not the core slots of an outfit that failed for another reason).
+    if (occasionRule<boolean>(occasion, 'requireSuit') && !eligible.some((i) => i.subcategory === 'suit-jacket')) {
+      return { outfits: [], reason: { key: 'reason.needSuit' } }
+    }
+    const empty = slots.filter((slot) => slot.required && !eligible.some((i) => slotAccepts(slot, i))).map((slot) => slot.id)
+    if (empty.length > 0) return { outfits: [], reason: { key: 'reason.missingSlots', params: { slots: empty.join(',') } } }
     return { outfits: [], reason: { key: 'reason.noCombination' } }
   }
+  const missingCore = CORE.filter((s) => slots.some((slot) => slot.id === s) && !finals.some((state) => state.slots[s]))
+  if (missingCore.length > 0) return { outfits: [], reason: { key: 'reason.missingSlots', params: { slots: missingCore.join(',') } } }
 
   // Diversity: alternatives differ from every earlier result in a main slot
   // (top, bottoms or shoes); if that leaves gaps, any different outfit will do.

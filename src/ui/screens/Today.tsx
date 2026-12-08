@@ -185,7 +185,9 @@ export function Today() {
             body={
               view.reason?.key === 'reason.nothingEligible'
                 ? t('today.nothingEligible')
-                : view.reason?.key === 'reason.missingSlots'
+                : view.reason?.key === 'reason.needSuit'
+                  ? t('today.needSuit')
+                  : view.reason?.key === 'reason.missingSlots'
                   ? t('today.missingSlots', { slots: String(view.reason.params?.slots ?? '').split(',').map((s) => t(`slots.${s}`)).join(', ') })
                   : t('today.noCombination')
             }

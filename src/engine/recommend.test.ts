@@ -3,6 +3,7 @@ import { emptySignals, makeContext } from './context'
 import { makeDay, makeFixtureWardrobe } from './fixtures'
 import { isEligible, outfitInsulation, recommend, weatherSoft } from './recommend'
 import { loadEngineData } from './testing/loadData'
+import type { EngineItem } from './types'
 import { summariseWindow, windowHours } from './weather'
 
 const data = loadEngineData()
@@ -26,6 +27,61 @@ describe('recommend', () => {
     expect(first.slots.shoes).toBeTruthy()
     expect(first.slots.belt).toBeTruthy()
     expect(first.reasons[0].key).toBe('reason.weather')
+  })
+
+  describe('suits, ties and hot days (benchmark findings 2026-12-08)', () => {
+    const blazer = wardrobe.find((i) => i.subcategory === 'blazer')!
+    const trousers = wardrobe.find((i) => i.subcategory === 'dress-trousers')!
+    const suit = (colour: EngineItem['colourPrimary'], id: string) => [
+      { ...blazer, id: `${id}-jacket`, subcategory: 'suit-jacket', formality: 5, colourPrimary: colour, warmth: 3, material: 'wool', setId: null },
+      { ...trousers, id: `${id}-trousers`, subcategory: 'suit-trousers', formality: 5, colourPrimary: colour, warmth: 3, material: 'wool', setId: null },
+    ] as EngineItem[]
+    const tie = { ...blazer, id: 'tie-1', subcategory: 'tie', role: 'accessory', category: 'accessories', formality: 5, colourPrimary: 'burgundy', warmth: 0 } as EngineItem
+    const byId = (items: EngineItem[]) => (id: string) => items.find((i) => i.id === id)!
+
+    it('a meeting on a hot day gets an outfit with leather shoes, never boots', () => {
+      const weather = windowFor('2026-07-14', { low: 25, high: 33 }, 'smart')
+      expect(weather.band).toBe('hot')
+      const result = recommend(makeContext('2026-07-14', wardrobe, weather, occasion('smart')), data)
+      expect(result.outfits.length).toBeGreaterThan(0)
+      const shoes = byId(wardrobe)(result.outfits[0].slots.shoes)
+      expect(data.weatherRules.sets.boots).not.toContain(shoes.subcategory)
+    })
+
+    it('a formal event without a suit says so', () => {
+      const weather = windowFor('2026-04-14', { low: 10, high: 17 }, 'formal')
+      const result = recommend(makeContext('2026-04-14', wardrobe, weather, occasion('formal')), data)
+      expect(result.outfits).toHaveLength(0)
+      expect(result.reason?.key).toBe('reason.needSuit')
+    })
+
+    it('a formal event wears the suit jacket with its own trousers and a tie, also on a hot day', () => {
+      const items = [...wardrobe, ...suit('navy', 'navy'), ...suit('grey', 'grey'), tie]
+      for (const [date, profile] of [['2026-04-14', { low: 10, high: 17 }], ['2026-07-14', { low: 25, high: 33 }]] as const) {
+        const weather = windowFor(date, profile, 'formal')
+        const result = recommend(makeContext(date, items, weather, occasion('formal')), data)
+        expect(result.outfits.length, `${date} ${weather.band}`).toBeGreaterThan(0)
+        for (const outfit of result.outfits) {
+          const jacket = byId(items)(outfit.slots.outer)
+          const bottoms = byId(items)(outfit.slots.bottoms)
+          expect(jacket.subcategory).toBe('suit-jacket')
+          expect(bottoms.subcategory).toBe('suit-trousers')
+          expect(bottoms.colourPrimary).toBe(jacket.colourPrimary)
+          expect(outfit.itemIds).toContain('tie-1')
+        }
+      }
+    })
+
+    it('suit trousers without a link are worn like dress trousers, never with another suit colour', () => {
+      const items = [...wardrobe.filter((i) => i.role !== 'bottoms'), ...suit('navy', 'navy'), ...suit('grey', 'grey')]
+      const weather = windowFor('2026-04-14', { low: 10, high: 17 }, 'office')
+      const result = recommend(makeContext('2026-04-14', items, weather, occasion('office')), data)
+      expect(result.outfits.length).toBeGreaterThan(0)
+      for (const outfit of result.outfits) {
+        const pieces = outfit.itemIds.map(byId(items)).filter((i) => i.subcategory.startsWith('suit-'))
+        expect(new Set(pieces.map((i) => i.colourPrimary)).size).toBeLessThanOrEqual(1)
+      }
+    })
   })
 
   it('a synthetic shirt scores lower on a hot day, except at the gym (G2 p11)', () => {

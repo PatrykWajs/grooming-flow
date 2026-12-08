@@ -36,6 +36,7 @@
     "nothingEligible": "Nothing in the wardrobe fits this weather and occasion.",
     "noCombination": "No combination passes the style rules for this. Try another occasion or add clothes.",
     "missingSlots": "Nothing in the wardrobe fits for: {{slots}}. Add clothes or pick another occasion.",
+    "needSuit": "A formal event needs a suit. Add the suit jacket and its trousers.",
     "confirmed": "Logged. Have a good one.",
     "rateUp": "Liked it",
     "rateDown": "Not for me",
@@ -155,7 +156,7 @@
     "deleteAllHint": "Type DELETE to erase the wardrobe, history and settings on this device.",
     "deleted": "Everything was deleted.",
     "privacy": { "title": "Privacy", "body": "Everything stays on this device: photos, wardrobe, history. No account, no analytics, no cookies. The only connections are the forecast (Open-Meteo) and the one-time download of the models (Hugging Face) and their runtime (jsDelivr)." },
-    "attribution": "Weather data by Open-Meteo.com (CC BY 4.0). Style rules distilled from Polina's Grooming seminar (Real Men Real Style, Gentleman's Gazette).",
+    "attribution": "Weather data by Open-Meteo.com (CC BY 4.0). Style rules distilled from Polina's Grooming seminar (Real Men Real Style, Gentleman's Gazette) and from a second Grooming seminar deck.",
     "version": "Version {{version}}",
     "phone": "This phone: {{backend}}, {{installed}}"
   },
