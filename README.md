@@ -11,10 +11,10 @@ Free, local-first wardrobe assistant. Add your clothes, say where you're going, 
 | Milestone | State |
 | --- | --- |
 | M0 Address + shell, Pages deploy, phone capability probe | done (deployed from the `gh-pages` branch; the Actions workflow is in the repo but not yet pushed, see Open items) |
-| M1 Style rules from the owner's slides | done: `public/rules/style-rules.md` (plain words, slide ids: R01–R49 plus R01b and R01c) + `style-rules.json` (57 engine entries) + unit tests. 2026-11-30: R01b names the boat shoe of the shoe-by-belt chart (`room-026`), engine unchanged; the credit names a second seminar deck for the four `room-NNN` rules |
+| M1 Style rules from the owner's slides | done: `public/rules/style-rules.md` (plain words, slide ids: R01–R57 plus R01b and R01c) + `style-rules.json` (77 engine entries) + unit tests. 2026-11-30: R01b names the boat shoe of the shoe-by-belt chart (`room-026`), engine unchanged; the credit names a second seminar deck for the four `room-NNN` rules. 2026-12-08: R50–R57 from the second deck (belt shades, watch strap, colour-wheel pairs, brown-suit ties, linen, polyester in heat), all soft scores |
 | M2 Add clothes (capture, on-device classification, colour, duplicates, review cards) | built; a card is the cutout on white plus its name; *Change* opens type and colour, nothing else to fill in. Reload-safe since 2026-11-03: the batch is kept on disk and resumes (`smoke-resume.py`) |
 | M3 Wardrobe + item page | built (photo on white, in the wash, worn count, change type or colour, delete) |
-| M4 Today + check-in (weather bands, occasions, engine, swap, another one, "I'll wear this") | built; engine covered by 52 tests incl. a 90-day fairness simulation |
+| M4 Today + check-in (weather bands, occasions, engine, swap, another one, "I'll wear this") | built; engine covered by 57 tests incl. a 90-day fairness simulation |
 | M4b Several outfits per day, plan 1–14 days ahead | built; "Going somewhere else later?" adds the second outfit, the plan sheet fills the next days (see **How you use it**) |
 | M5 History (calendar with every outfit of a day, late check-in for yesterday) | built |
 | M6 Settings + backup (location, language, zip export/restore, delete all, privacy note) | built |
@@ -103,7 +103,7 @@ Final rank = 0.40 style + 0.35 rotation + 0.15 recency + 0.10 user signals + sma
 
 ## Licences and data sources
 
-Code MIT. Style rules distilled from Polina's Grooming seminar deck (`sNNN`, built on Real Men Real Style and Gentleman's Gazette) and, for four rules (R01b, R01c, R23, R37), from a second seminar deck shown in the room (`room-NNN`); the slides themselves are not in this repository. Models: `Marqo/marqo-fashionSigLIP` (Apache-2.0), `briaai/RMBG-1.4` (bria-rmbg-1.4, non-commercial). Weather: Open-Meteo (CC BY 4.0, non-commercial tier). Fonts: Inter, Literata (OFL), self-hosted.
+Code MIT. Style rules distilled from Polina's Grooming seminar deck (`sNNN`, built on Real Men Real Style and Gentleman's Gazette) and, for R01b, R01c, R23, R37 and R50–R57, from a second seminar deck shown in the room (`room-NNN`, `Gn pNN`); the slides themselves are not in this repository. Models: `Marqo/marqo-fashionSigLIP` (Apache-2.0), `briaai/RMBG-1.4` (bria-rmbg-1.4, non-commercial). Weather: Open-Meteo (CC BY 4.0, non-commercial tier). Fonts: Inter, Literata (OFL), self-hosted.
 
 ## Open items
 
