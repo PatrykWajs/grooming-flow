@@ -182,25 +182,56 @@ export interface ColourResult {
  * (background removed); without alpha, pixels close to the border colour are
  * treated as background.
  */
+/** Mean CIELAB of the outer ring of an image (the photo's background). */
+export function borderLab(pixels: ImageData): Lab {
+  const { data, width, height } = pixels
+  const samples: Lab[] = []
+  const step = Math.max(1, Math.floor(width / 16))
+  for (let x = 0; x < width; x += step) {
+    samples.push(labAt(data, x, 0, width), labAt(data, x, height - 1, width))
+  }
+  for (let y = 0; y < height; y += step) {
+    samples.push(labAt(data, 0, y, width), labAt(data, width - 1, y, width))
+  }
+  return {
+    l: samples.reduce((s, p) => s + p.l, 0) / samples.length,
+    a: samples.reduce((s, p) => s + p.a, 0) / samples.length,
+    b: samples.reduce((s, p) => s + p.b, 0) / samples.length,
+  }
+}
+
+/**
+ * Nearest palette colour, with one correction for dark garments: photographed
+ * navy and dark brown sit at low lightness and low chroma (navy fabric measured
+ * L 10-17, chroma 4-10; dark-brown leather L 24, chroma 5), where plain
+ * distance picks black or charcoal. A dark neutral pick with a clear blue or
+ * warm hue becomes navy or dark brown; true blacks measured chroma below 1.
+ */
+export function paletteFor(c: Lab, paletteLab: Array<{ id: string; lab: Lab }>): string {
+  let best = paletteLab[0]
+  let bestD = Infinity
+  for (const p of paletteLab) {
+    const d = deltaE(c, p.lab)
+    if (d < bestD) {
+      bestD = d
+      best = p
+    }
+  }
+  if ((best.id === 'black' || best.id === 'charcoal') && c.l < 32) {
+    const chroma = Math.hypot(c.a, c.b)
+    const hue = (Math.atan2(c.b, c.a) * 180) / Math.PI + (c.b < 0 ? 360 : 0)
+    const has = (id: string) => paletteLab.some((p) => p.id === id)
+    if (chroma >= 3 && c.b <= -2.5 && hue >= 200 && hue <= 310 && has('navy')) return 'navy'
+    if (chroma >= 4 && c.a > 0 && c.b > 0 && hue <= 90 && has('dark-brown')) return 'dark-brown'
+  }
+  return best.id
+}
+
 export function dominantColours(pixels: ImageData, palette: Palette, hasAlpha: boolean): ColourResult {
   const { data, width, height } = pixels
   const points: Lab[] = []
   let border: Lab | null = null
-  if (!hasAlpha) {
-    const samples: Lab[] = []
-    const step = Math.max(1, Math.floor(width / 16))
-    for (let x = 0; x < width; x += step) {
-      samples.push(labAt(data, x, 0, width), labAt(data, x, height - 1, width))
-    }
-    for (let y = 0; y < height; y += step) {
-      samples.push(labAt(data, 0, y, width), labAt(data, width - 1, y, width))
-    }
-    border = {
-      l: samples.reduce((s, p) => s + p.l, 0) / samples.length,
-      a: samples.reduce((s, p) => s + p.a, 0) / samples.length,
-      b: samples.reduce((s, p) => s + p.b, 0) / samples.length,
-    }
-  }
+  if (!hasAlpha) border = borderLab(pixels)
   const stride = Math.max(1, Math.floor(Math.sqrt((width * height) / 4096)))
   for (let y = 0; y < height; y += stride) {
     for (let x = 0; x < width; x += stride) {
@@ -245,16 +276,8 @@ export function dominantColours(pixels: ImageData, palette: Palette, hasAlpha: b
   const paletteLab = palette.colours.map((c) => ({ id: c.id, lab: hexToLab(c.hex) }))
   const shares: Record<string, number> = {}
   centroids.forEach((c, ci) => {
-    let best = paletteLab[0]
-    let bestD = Infinity
-    for (const p of paletteLab) {
-      const d = deltaE(c, p.lab)
-      if (d < bestD) {
-        bestD = d
-        best = p
-      }
-    }
-    shares[best.id] = (shares[best.id] ?? 0) + counts[ci] / points.length
+    const id = paletteFor(c, paletteLab)
+    shares[id] = (shares[id] ?? 0) + counts[ci] / points.length
   })
   const ranked = Object.entries(shares).sort((a, b) => b[1] - a[1])
   return { primary: ranked[0][0], secondary: ranked[1] && ranked[1][1] >= 0.15 ? ranked[1][0] : null, shares }
