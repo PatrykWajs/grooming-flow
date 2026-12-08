@@ -41,11 +41,14 @@ export function composeReason(reasons: Reason[], t: TFunction, labels: Labels, i
         break
       case 'reason.noWaterproofOuter':
       case 'reason.noWaterproofShoes':
+      case 'reason.rainShoesRelaxed':
+      case 'reason.rainBottomsRelaxed':
+      case 'reason.anyCoat':
       case 'reason.formalityRelaxed':
         parts.push(t(`today.${reason.key}`))
         break
       case 'reason.slotRelaxed':
-        parts.push(t('today.reason.slotRelaxed', { slot: t(`slots.${String(p.slot)}`) }))
+        parts.push(t('today.reason.slotRelaxed', { slot: t(`slots.${String(p.slot)}`).toLocaleLowerCase() }))
         break
       default:
         break

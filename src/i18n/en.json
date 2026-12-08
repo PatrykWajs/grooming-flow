@@ -64,6 +64,9 @@
       "neverWorn": "the {{item}} has never been worn",
       "noWaterproofOuter": "no water-resistant coat in the wardrobe, so any coat",
       "noWaterproofShoes": "no waterproof boots in the wardrobe",
+      "rainShoesRelaxed": "no rain-safe shoes in the wardrobe, so these",
+      "rainBottomsRelaxed": "no dark trousers for the rain, so these",
+      "anyCoat": "a warmer, less formal coat for the cold",
       "slotRelaxed": "no matching {{slot}} today",
       "formalityRelaxed": "a touch off the occasion's formality"
     }

@@ -43,6 +43,7 @@ export const WEIGHTS = { style: 0.4, rotation: 0.35, recency: 0.15, signals: 0.1
 
 const SLOT_ORDER = ['bottoms', 'shoes', 'belt', 'base', 'layer', 'outer', 'tie', 'accessories']
 const COLD_ACCESSORIES = ['beanie', 'scarf', 'gloves']
+const NO_RELAX: ReadonlySet<string> = new Set()
 
 /** FNV-1a hash → [0, 1); deterministic tie-breaks seeded by the date. */
 export function seededNoise(seed: string, id: string): number {
@@ -82,14 +83,16 @@ export function dayTemplate(weather: WeatherWindow, occasion: Occasion, data: En
     template.splice(template.findIndex((s) => s.id === 'bottoms'), 0, { id: 'outer', accept: [...accept], required: true })
   }
   const rain = weather.flags.includes('rain')
-  if (rain && (weather.band === 'cool' || weather.band === 'cold')) {
+  // A formal event keeps its suit jacket and dress shoes in the rain.
+  if (rain && !occasionRule<boolean>(occasion, 'requireSuit') && (weather.band === 'cool' || weather.band === 'cold')) {
     const outer = template.find((s) => s.id === 'outer')
     if (outer) {
       const waterResistant = data.weatherRules.sets.waterResistantOuter
       outer.required = true
       outer.accept = weather.band === 'cold' ? [...waterResistant, 'overcoat'] : waterResistant
     }
-    if (weather.band === 'cold') {
+    // Boots only for occasions that go outdoors (gym and home have no coat slot).
+    if (weather.band === 'cold' && outer) {
       const shoes = template.find((s) => s.id === 'shoes')
       if (shoes) shoes.accept = data.weatherRules.sets.boots
     }
@@ -109,6 +112,7 @@ export function isEligible(
   settings: Pick<RecommendContext['settings'], 'sneakersAtWork' | 'allowSuedeInRain'>,
   data: EngineData,
   template: SlotTemplate[] = dayTemplate(weather, occasion, data),
+  relax: ReadonlySet<string> = NO_RELAX,
 ): boolean {
   if (item.status !== 'active') return false
   if (!template.some((slot) => slotAccepts(slot, item))) return false
@@ -116,30 +120,39 @@ export function isEligible(
   const heatwave = weather.band === 'heatwave'
   const noWarmthCheck = item.role === 'belt' || item.role === 'accessory'
   const hotBand = heatwave || weather.band === 'hot'
-  // A required suit is worn in any heat; the outfit check skips its warmth cap too.
-  const suitInHeat = hotBand && occasionRule<boolean>(occasion, 'requireSuit') && ['suit-jacket', 'suit-trousers'].includes(item.subcategory)
+  // A required suit is worn in any weather (the outfit check skips its warmth
+  // range too); its dress shirt is worn in a heatwave.
+  const requireSuit = !!occasionRule<boolean>(occasion, 'requireSuit')
+  const suitPiece = requireSuit && ['suit-jacket', 'suit-trousers'].includes(item.subcategory)
+  const suitShirt = requireSuit && item.subcategory === 'dress-shirt'
   if (hotBand && item.role === 'shoes') {
     // Loafers and leather shoes are summer shoes (taxonomy warmth 3); only boots sit out the heat.
     if (data.weatherRules.sets.boots.includes(item.subcategory) || item.warmth > 3) return false
-  } else if (!noWarmthCheck && !suitInHeat) {
+  } else if (!noWarmthCheck && !suitPiece) {
     // Per item only the extremes are excluded (a shirt is worn under a knit
     // and a coat in January); the outfit's insulation is checked as a whole,
     // see outfitInsulation().
     const bandWarmth = data.weatherRules.bandWarmth[weather.band]
     if (heatwave) {
-      if (item.warmth > (item.role === 'bottoms' || item.role === 'shoes' ? 2 : 1)) return false
+      if (item.warmth > (item.role === 'bottoms' || item.role === 'shoes' || suitShirt ? 2 : 1)) return false
     } else {
       if (item.warmth > maxWarmth) return false
-      if (item.warmth === 1 && bandWarmth >= 4) return false
+      // Summer bottoms and shoes sit out cool and cold days; a T-shirt or a polo
+      // is still worn under a knit or a coat (the outfit's insulation decides).
+      if (item.warmth === 1 && bandWarmth >= 4 && (item.role === 'bottoms' || item.role === 'shoes')) return false
       if (item.role === 'outer' && item.warmth < bandWarmth - 2) return false
     }
   }
   const formality = effectiveFormality(item, data.rules, data.palette)
   const [fMin, fMax] = occasion.formality
-  if (formality < fMin - 1 || formality > fMax + 1) return false
+  // 'coat': on a cool or cold day with no coat of the occasion's formality, any coat.
+  const anyCoat = relax.has('coat') && item.role === 'outer'
+  if ((formality < fMin - 1 || formality > fMax + 1) && !anyCoat) return false
 
-  if (weather.flags.includes('rain')) {
-    if (materialRainExcluded(data.taxonomy, item.material) && !(settings.allowSuedeInRain && item.material === 'suede')) return false
+  if (weather.flags.includes('rain') && !relax.has(`rain:${item.role}`)) {
+    // Suede stays in on rain days; canvas only on the feet (a canvas jacket is fine).
+    const rainMaterial = materialRainExcluded(data.taxonomy, item.material) && (item.role === 'shoes' || item.material === 'suede')
+    if (rainMaterial && !(settings.allowSuedeInRain && item.material === 'suede')) return false
     if (item.subcategory === 'espadrilles') return false
     if (item.role === 'bottoms' && isLight(data.palette, item.colourPrimary)) return false
   }
@@ -156,7 +169,7 @@ export function isEligible(
   // Weather-gated accessories.
   if (item.subcategory === 'sunglasses') {
     const daytime = occasion.window[0] < '19:00'
-    if (!daytime || weather.flags.includes('overcast') || (weather.uvMax < 3 && !weather.flags.includes('sun'))) return false
+    if (!daytime || weather.flags.includes('overcast') || weather.flags.includes('rain') || (weather.uvMax < 3 && !weather.flags.includes('sun'))) return false
   }
   if (COLD_ACCESSORIES.includes(item.subcategory) && !['cool', 'cold'].includes(weather.band)) return false
 
@@ -338,9 +351,42 @@ export function recommend(ctx: RecommendContext, data: EngineData, options: Reco
     const anyFits = ctx.items.some((i) => !signals.excluded.has(i.id) && slotAccepts(slot, i) && isEligible(i, weather, occasion, settings, data, template))
     if (anyFits) continue
     slot.accept = [slot.id]
-    relaxed.push({ key: slot.id === 'outer' ? 'reason.noWaterproofOuter' : 'reason.noWaterproofShoes' })
+    const rainy = weather.flags.includes('rain')
+    relaxed.push(rainy ? { key: slot.id === 'outer' ? 'reason.noWaterproofOuter' : 'reason.noWaterproofShoes' } : { key: 'reason.slotRelaxed', params: { slot: slot.id } })
   }
-  const eligible = ctx.items.filter((i) => !signals.excluded.has(i.id) && isEligible(i, weather, occasion, settings, data, template))
+  // Rain rules give way when they would leave no bottoms or no shoes at all
+  // (only light trousers, only suede or canvas shoes).
+  const relax = new Set<string>()
+  const usable = ctx.items.filter((i) => !signals.excluded.has(i.id))
+  if (weather.flags.includes('rain')) {
+    for (const role of ['bottoms', 'shoes']) {
+      const pool = usable.filter((i) => i.role === role)
+      if (pool.some((i) => isEligible(i, weather, occasion, settings, data, template, relax))) continue
+      if (!pool.some((i) => isEligible(i, weather, occasion, settings, data, template, new Set([...relax, `rain:${role}`])))) continue
+      relax.add(`rain:${role}`)
+      relaxed.push({ key: role === 'shoes' ? 'reason.rainShoesRelaxed' : 'reason.rainBottomsRelaxed' })
+    }
+  }
+  // Cool and cold days: when no coat of the occasion's formality is owned, the
+  // warmth wins (a puffer over the office shirt rather than no coat at all).
+  const outerSlot = template.find((s) => s.id === 'outer')
+  if (outerSlot && (weather.band === 'cool' || weather.band === 'cold') && !occasionRule<boolean>(occasion, 'requireSuit')) {
+    const coats = usable.filter((i) => i.role === 'outer')
+    if (!coats.some((i) => slotAccepts(outerSlot, i) && isEligible(i, weather, occasion, settings, data, template, relax))) {
+      const wider: SlotTemplate = { ...outerSlot, accept: ['outer'] }
+      const withWider = template.map((s) => (s === outerSlot ? wider : s))
+      if (coats.some((i) => isEligible(i, weather, occasion, settings, data, withWider, new Set([...relax, 'coat'])))) {
+        outerSlot.accept = ['outer']
+        relax.add('coat')
+        const widened = relaxed.findIndex((r) => r.key === 'reason.slotRelaxed' && r.params?.slot === 'outer')
+        if (widened !== -1) relaxed.splice(widened, 1)
+        relaxed.push({ key: 'reason.anyCoat' })
+      }
+    }
+  }
+  const eligible = usable.filter((i) => isEligible(i, weather, occasion, settings, data, template, relax))
+  // The coat taken for warmth stays out of the outfit's formality checks.
+  const coatExempt: ReadonlySet<string> = relax.has('coat') ? new Set(eligible.filter((i) => i.role === 'outer').map((i) => i.id)) : NO_RELAX
   const rotation = rotationScores(eligible, settings, ctx.date)
   const candidates = new Map<string, Candidate>()
   for (const item of eligible) {
@@ -368,10 +414,17 @@ export function recommend(ctx: RecommendContext, data: EngineData, options: Reco
     )
 
   // 3. Candidates per slot, pre-ranked by their single-item score.
+  // Each locked item holds one slot (a locked tie or accessory was forced into
+  // the tie slot and both accessory slots at once, which left no outfit).
   const lockedItems = ctx.items.filter((i) => signals.locked.has(i.id))
+  const lockedBySlot = new Map<string, EngineItem>()
+  for (const slot of slots) {
+    const free = lockedItems.find((i) => slotAccepts(slot, i) && candidates.has(i.id) && ![...lockedBySlot.values()].includes(i))
+    if (free) lockedBySlot.set(slot.id, free)
+  }
   const slotCandidates = new Map<string, Candidate[]>()
   for (const slot of slots) {
-    const locked = lockedItems.find((i) => slotAccepts(slot, i) && candidates.has(i.id))
+    const locked = lockedBySlot.get(slot.id)
     let list = eligible.filter((i) => slotAccepts(slot, i)).map((i) => candidates.get(i.id)!)
     if (locked) list = [candidates.get(locked.id)!]
     list.sort((a, b) => b.single - a.single || a.noise - b.noise)
@@ -389,8 +442,9 @@ export function recommend(ctx: RecommendContext, data: EngineData, options: Reco
         if (state.items.some((i) => i.id === item.id)) continue
         if (state.items.some((i) => signals.neverTogether.has(pairKey(i.id, item.id)))) continue
         if (slot.id.startsWith('accessory-') && state.items.some((i) => i.role === 'accessory' && i.subcategory === item.subcategory)) continue
+        if (!accessoryFits(item, state.items)) continue
         const items = [...state.items, item]
-        if (!checkHardRules(items, data.rules, data.palette, occasion.id, false).ok) continue
+        if (!checkHardRules(items, data.rules, data.palette, occasion.id, false, coatExempt).ok) continue
         next.push({ slots: { ...state.slots, [slot.id]: item.id }, items, score: scoreState(items, candidates, ctx, data) })
       }
     }
@@ -399,7 +453,7 @@ export function recommend(ctx: RecommendContext, data: EngineData, options: Reco
   let beam: BeamState[] = [{ slots: {}, items: [], score: { style: 0, rotation: 0, recency: 0, signals: 0, weather: 0, total: 0 } }]
   for (const [index, slot] of slots.entries()) {
     const choices = slotCandidates.get(slot.id) ?? []
-    const lockedHere = choices.length === 1 && lockedItems.some((i) => i.id === choices[0].item.id)
+    const lockedHere = lockedBySlot.has(slot.id)
     let next = extend(beam, slot, choices, !slot.required && !lockedHere)
     if (slot.required && next.length === 0) {
       // The pre-ranked candidates were all incompatible with the beam: try every eligible item.
@@ -421,7 +475,7 @@ export function recommend(ctx: RecommendContext, data: EngineData, options: Reco
   const [fMin, fMax] = occasion.formality
   const isComplete = (state: BeamState, tolerance: number): boolean => {
     if (!requiredSlots.every((id) => state.slots[id])) return false
-    if (!checkHardRules(state.items, data.rules, data.palette, occasion.id, true).ok) return false
+    if (!checkHardRules(state.items, data.rules, data.palette, occasion.id, true, coatExempt).ok) return false
     // Suit pieces stay together: linked trousers only with their jacket; an
     // unlinked pair of suit pieces only in the same colour. Unlinked suit
     // trousers also serve as dress trousers.
@@ -430,18 +484,18 @@ export function recommend(ctx: RecommendContext, data: EngineData, options: Reco
     if (suitTrousers?.setId && !state.items.some((i) => i.setId === suitTrousers.setId && i.role === 'outer')) return false
     if (suitTrousers && suitJacket && !suitTrousers.setId && !suitJacket.setId && suitTrousers.colourPrimary !== suitJacket.colourPrimary) return false
     const requireSuit = occasionRule<boolean>(occasion, 'requireSuit')
-    if (requireSuit) {
-      if (!suitJacket || state.items.find((i) => i.role === 'outer') !== suitJacket) return false
-      // The jacket's own trousers when the wardrobe has them.
+    if (requireSuit && (!suitJacket || state.items.find((i) => i.role === 'outer') !== suitJacket)) return false
+    if (suitJacket) {
+      // A suit jacket goes with its own trousers when they can be worn today.
       const own = suitTrousersFor(suitJacket)
       if (own.length && !own.some((i) => i.id === state.slots.bottoms)) return false
     }
-    const f = meanFormality(state.items, data)
+    const f = meanFormality(state.items.filter((i) => !coatExempt.has(i.id)), data)
     if (f < fMin - tolerance || f > fMax + tolerance) return false
     const insulation = outfitInsulation(state.items)
     const bandWarmth = data.weatherRules.bandWarmth[weather.band]
-    const heatSuit = requireSuit && (weather.band === 'hot' || weather.band === 'heatwave')
-    if (insulation < bandWarmth - 2 || (insulation > bandWarmth + 2 && !heatSuit)) return false
+    // A required suit is worn whatever the weather.
+    if (!requireSuit && (insulation < bandWarmth - 2 || insulation > bandWarmth + 2)) return false
     const ids = state.items.map((i) => i.id)
     if (ctx.recentOutfits.some((past) => sameOutfit(past, ids))) return false
     return true
@@ -455,13 +509,13 @@ export function recommend(ctx: RecommendContext, data: EngineData, options: Reco
   // An outfit needs a top, bottoms and shoes; a relaxed slot without a single
   // candidate means the wardrobe cannot dress this day.
   const CORE = ['base', 'bottoms', 'shoes']
+  // "Needs a suit" only when the wardrobe has no suit jacket to wear.
+  const noSuit = occasionRule<boolean>(occasion, 'requireSuit') && !usable.some((i) => i.status === 'active' && i.subcategory === 'suit-jacket')
+  if (finals.length === 0 && noSuit) return { outfits: [], reason: { key: 'reason.needSuit' } }
   if (eligible.length === 0) return { outfits: [], reason: { key: 'reason.nothingEligible' } }
   if (finals.length === 0) {
     // Name what is really missing: the required slots no eligible item can fill
     // (not the core slots of an outfit that failed for another reason).
-    if (occasionRule<boolean>(occasion, 'requireSuit') && !eligible.some((i) => i.subcategory === 'suit-jacket')) {
-      return { outfits: [], reason: { key: 'reason.needSuit' } }
-    }
     const empty = slots.filter((slot) => slot.required && !eligible.some((i) => slotAccepts(slot, i))).map((slot) => slot.id)
     if (empty.length > 0) return { outfits: [], reason: { key: 'reason.missingSlots', params: { slots: empty.join(',') } } }
     return { outfits: [], reason: { key: 'reason.noCombination' } }
@@ -494,6 +548,17 @@ export function recommend(ctx: RecommendContext, data: EngineData, options: Reco
     reasons: explain(state, ctx, rotation, relaxed),
   }))
   return { outfits }
+}
+
+/**
+ * Accessories that need their garment (the slots fill in SLOT_ORDER, so the top
+ * and the jacket are chosen first): a pocket square sits in a tailored jacket,
+ * a tie goes with a collared shirt.
+ */
+export function accessoryFits(item: EngineItem, outfit: EngineItem[]): boolean {
+  if (item.subcategory === 'pocket-square') return outfit.some((i) => i.subcategory === 'blazer' || i.subcategory === 'suit-jacket')
+  if (item.subcategory === 'tie') return outfit.some((i) => i.subcategory === 'dress-shirt' || i.subcategory === 'casual-shirt')
+  return true
 }
 
 function tieBreak(a: BeamState, b: BeamState, candidates: Map<string, Candidate>): number {
@@ -544,7 +609,13 @@ function explain(
     const days = best.item.lastWorn ? daysBetween(best.item.lastWorn, ctx.date) : null
     reasons.push({ key: days === null ? 'reason.neverWorn' : 'reason.rotation', params: { item: best.item.id, days: days ?? 0 } })
   }
-  for (const r of relaxed) reasons.push(r)
+  const seen = new Set<string>()
+  for (const r of relaxed) {
+    const key = `${r.key}|${JSON.stringify(r.params ?? {})}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    reasons.push(r)
+  }
   return reasons
 }
 

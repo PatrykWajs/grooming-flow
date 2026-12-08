@@ -100,6 +100,8 @@ export function checkHardRules(
   palette: Palette,
   occasionId: string,
   complete: boolean,
+  /** Items left out of the formality spread (a warmer coat worn on a cold day). */
+  formalityExempt: ReadonlySet<string> = new Set(),
 ): HardCheck {
   const violations: string[] = []
   const formalities = new Map(items.map((i) => [i.id, effectiveFormality(i, rules, palette)]))
@@ -151,7 +153,7 @@ export function checkHardRules(
         break
       }
       case 'formality': {
-        const scoped = rule.slots ? items.filter((i) => rule.slots!.includes(i.role)) : items
+        const scoped = (rule.slots ? items.filter((i) => rule.slots!.includes(i.role)) : items).filter((i) => !formalityExempt.has(i.id))
         if (scoped.length < 2) break
         const values = scoped.map((i) => formalities.get(i.id) ?? i.formality)
         if (Math.max(...values) - Math.min(...values) > rule.maxSpread) violations.push(rule.id)
