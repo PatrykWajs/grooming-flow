@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BACKUP_NEWER, deleteEverything, downloadBlob, exportBackup, importBackup } from '../../app/backup'
+import { BACKUP_NEWER, deleteEverything, downloadBlob, exportBackup, importBackup, roundCoord } from '../../app/backup'
 import { updateSettings, type SettingsRecord } from '../../data/db'
 import { LANGUAGE_STORAGE_KEY } from '../../i18n'
 import { collectDiagnostics, type Diagnostics } from '../../platform/diagnostics'
@@ -57,7 +57,7 @@ export function LocationPicker({ settings, compact = false }: { settings: Settin
   }, [query, i18n.language])
 
   async function pick(r: GeoResult) {
-    await updateSettings({ locationName: [r.name, r.admin1, r.country].filter(Boolean).join(', '), lat: r.lat, lon: r.lon })
+    await updateSettings({ locationName: [r.name, r.admin1, r.country].filter(Boolean).join(', '), lat: roundCoord(r.lat), lon: roundCoord(r.lon) })
     setQuery('')
     setResults([])
   }
@@ -70,7 +70,8 @@ export function LocationPicker({ settings, compact = false }: { settings: Settin
     setLocating(true)
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
-        await updateSettings({ locationName: t('settings.myPosition'), lat: pos.coords.latitude, lon: pos.coords.longitude })
+        // Two decimals (about 1 km): the weather needs no more, and no more leaves the phone.
+        await updateSettings({ locationName: t('settings.myPosition'), lat: roundCoord(pos.coords.latitude), lon: roundCoord(pos.coords.longitude) })
         setLocating(false)
       },
       (error) => {
@@ -150,7 +151,7 @@ export function Settings() {
   async function backup() {
     const { blob, filename } = await exportBackup()
     downloadBlob(blob, filename)
-    toast(t('settings.backupNow'), 'success')
+    toast(t('settings.backupSaved'), 'success')
   }
 
   async function restore(file: File | undefined) {

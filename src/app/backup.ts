@@ -4,7 +4,7 @@
  * collisions. Uses fflate (store-only for images, they are already compressed).
  */
 import { strFromU8, strToU8, unzip, zip, type Unzipped, type Zippable } from 'fflate'
-import { db, momentFromDayPlan, nowIso, updateSettings, type BlobRecord, type LegacyDayPlanRecord, type MomentRecord } from '../data/db'
+import { db, DEFAULT_SETTINGS, momentFromDayPlan, nowIso, updateSettings, type BlobRecord, type LegacyDayPlanRecord, type MomentRecord } from '../data/db'
 
 /** 1: one `dayPlans` row per date. 2: `moments` (several outfits per day). A v1 file still restores. */
 export const BACKUP_VERSION = 2
@@ -98,6 +98,35 @@ function cleanItem(raw: Record<string, unknown>): Record<string, unknown> | null
   }
 }
 
+/** Same type as the default (arrays as arrays, null where the default may be null). */
+function sameShape(value: unknown, fallback: unknown): boolean {
+  if (fallback === null) return value === null || ['string', 'number', 'boolean'].includes(typeof value)
+  if (Array.isArray(fallback)) return Array.isArray(value)
+  if (typeof fallback === 'object') return !!value && typeof value === 'object' && !Array.isArray(value)
+  return typeof value === typeof fallback && (typeof value !== 'number' || Number.isFinite(value))
+}
+
+/** A settings row keeps only keys the app knows, in the type the app expects (washDefaults: null broke every check-in). */
+function cleanSettings(raw: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { id: 'settings' }
+  for (const [key, fallback] of Object.entries(DEFAULT_SETTINGS)) {
+    if (key === 'id' || !(key in raw)) continue
+    if (sameShape(raw[key], fallback)) out[key] = raw[key]
+  }
+  // A position is kept to two decimals (about 1 km), as the app stores it.
+  if (typeof out.lat === 'number') out.lat = roundCoord(out.lat as number)
+  if (typeof out.lon === 'number') out.lon = roundCoord(out.lon as number)
+  return out
+}
+
+/** Latitude and longitude to two decimals (about 1 km): enough for the weather, no more. */
+export function roundCoord(value: number): number {
+  return Math.round(value * 100) / 100
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+const IMAGE_TYPES = ['image/webp', 'image/jpeg', 'image/png']
+
 export async function importBackup(file: Blob): Promise<{ items: number; days: number }> {
   let data: BackupData
   let unzipped: Unzipped
@@ -114,22 +143,32 @@ export async function importBackup(file: Blob): Promise<{ items: number; days: n
   if (data.version > BACKUP_VERSION) throw new Error(BACKUP_NEWER)
   const items = data.items.map((r) => cleanItem(r as Record<string, unknown>)).filter((r): r is Record<string, unknown> => r !== null)
   const blobRecords: BlobRecord[] = []
-  for (const b of withId<{ id: string; file: string; mime: string }>(data.blobs)) {
+  // Photos only: a blob of another type (an HTML page, a script) is never stored.
+  for (const b of withId<{ id: string; file: string; mime: string }>(data.blobs).filter((x) => IMAGE_TYPES.includes(x.mime))) {
     const content = unzipped[b.file]
     if (!content) continue
     blobRecords.push({ id: b.id, mime: b.mime, bytes: new Blob([content as BlobPart], { type: b.mime }) })
   }
-  const moments: MomentRecord[] = Array.isArray(data.moments) ? withId<MomentRecord>(data.moments) : withId<LegacyDayPlanRecord>(data.dayPlans).map(momentFromDayPlan)
+  const moments: MomentRecord[] = (Array.isArray(data.moments) ? withId<MomentRecord>(data.moments) : withId<LegacyDayPlanRecord>(data.dayPlans).map(momentFromDayPlan)).filter(
+    (m) => isText(m.date) && isText(m.occasionId),
+  )
+  // Rows the screens read without a check: an outfit with no item list made Today throw.
+  const outfits = withId<Record<string, unknown>>(data.outfits).filter((o) => Array.isArray(o.itemIds) && o.itemIds.every(isText) && isRecord(o.slots))
+  const wearEntries = withId<Record<string, unknown>>(data.wearEntries).filter((e) => isText(e.itemId) && isText(e.date) && isText(e.outfitId))
+  const preferences = withId<Record<string, unknown>>(data.preferences).filter((p) => isText(p.type))
   await db.transaction('rw', [db.items, db.outfits, db.moments, db.wearEntries, db.occasions, db.settings, db.preferences, db.blobs], async () => {
     await db.blobs.bulkPut(blobRecords)
     await db.items.bulkPut(items as never[])
-    await db.outfits.bulkPut(withId(data.outfits) as never[])
+    await db.outfits.bulkPut(outfits as never[])
     await db.moments.bulkPut(moments)
-    await db.wearEntries.bulkPut(withId(data.wearEntries) as never[])
+    await db.wearEntries.bulkPut(wearEntries as never[])
     await db.occasions.bulkPut(withId(data.occasions) as never[])
-    await db.preferences.bulkPut(withId(data.preferences) as never[])
-    const settings = withId<{ id: string }>(data.settings).find((s) => s.id === 'settings')
-    if (settings) await db.settings.put({ ...settings, id: 'settings' } as never)
+    await db.preferences.bulkPut(preferences as never[])
+    const settings = withId<Record<string, unknown>>(data.settings).find((s) => s.id === 'settings')
+    if (settings) {
+      const current = (await db.settings.get('settings')) ?? DEFAULT_SETTINGS
+      await db.settings.put({ ...current, ...cleanSettings(settings), id: 'settings' } as never)
+    }
     // The wear history wins over the stored counters: a restore merges histories,
     // so an older file reset the counters while the wears stayed (QA 2026-12-09).
     const entries = await db.wearEntries.toArray()

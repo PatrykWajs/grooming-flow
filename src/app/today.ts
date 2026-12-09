@@ -280,10 +280,11 @@ export async function alternativesFor(day: DayModel, view: MomentView, outfit: O
     if (kept.has(id)) continue
     // Only this piece changes, and every other piece stays (a belt swap once changed the
     // jacket); new shoes may bring the belt that matches them (R01).
+    // Compared as item sets: the engine may put the same accessory into the other accessory slot.
     const mayChange = new Set([slotId, ...(slotId === 'shoes' ? ['belt'] : [])])
-    const keptSlots = Object.entries(outfit.slots).filter(([s]) => !mayChange.has(s))
-    if (keptSlots.some(([s, v]) => o.slots[s] !== v)) continue
-    if (Object.keys(o.slots).some((s) => !mayChange.has(s) && !(s in outfit.slots))) continue
+    const mustKeep = Object.entries(outfit.slots).filter(([s]) => !mayChange.has(s)).map(([, v]) => v)
+    const offeredRest = Object.entries(o.slots).filter(([s]) => !mayChange.has(s)).map(([, v]) => v)
+    if (mustKeep.some((v) => !o.itemIds.includes(v)) || offeredRest.some((v) => !mustKeep.includes(v))) continue
     seen.add(id)
     out.push(o)
   }

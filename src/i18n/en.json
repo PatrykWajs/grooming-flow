@@ -163,6 +163,7 @@
     "restored": "Restored {{items}} items and {{days}} days",
     "lastBackup": "Last backup {{date}}",
     "neverBackedUp": "No backup yet",
+    "backupSaved": "Backup saved. Keep the file somewhere safe, for example in your cloud drive.",
     "backupNudge": "Time for a backup: {{reason}}",
     "backupNudgeFirst": "you have no backup yet",
     "backupNudgeDays": "the last one is over 30 days old",
@@ -172,7 +173,7 @@
     "deleteAll": "Delete everything",
     "deleteAllHint": "Type DELETE to erase the wardrobe, history and settings on this device.",
     "deleted": "Everything was deleted.",
-    "privacy": { "title": "Privacy", "body": "Everything stays on this device: photos, wardrobe, history. No account, no analytics, no cookies. The only connections are the forecast (Open-Meteo) and the one-time download of the models (Hugging Face) and their runtime (jsDelivr)." },
+    "privacy": { "title": "Privacy", "body": "Everything stays on this device: photos, wardrobe, history. No account, no analytics, no cookies. The only connections are the forecast (Open-Meteo, which gets your area rounded to about 1 km) and the one-time download of the models (Hugging Face) and their runtime (jsDelivr)." },
     "attribution": "Weather data by Open-Meteo.com (CC BY 4.0). Style rules distilled from Polina's Grooming seminar (Real Men Real Style, Gentleman's Gazette), from a second Grooming seminar deck, and from Alan Flusser's book Dressing the Man.",
     "version": "Version {{version}}",
     "phone": "This phone: {{backend}}, {{installed}}"
@@ -187,7 +188,7 @@
   "onboarding": {
     "restore": "Coming from another phone? Restore a backup",
     "install": { "title": "First, install the app", "body": "On iPhone, storage is only safe for an app on the home screen: tap Share, then Add to Home Screen, and open it from there. On Android: menu, then Install app.", "later": "I'll do it later" },
-    "step1": { "title": "Where are you?", "body": "The forecast for your location decides the outfit. Nothing is tracked; the choice stays on this phone." },
+    "step1": { "title": "Where are you?", "body": "The forecast for your location decides the outfit. Nothing is tracked: only the area, rounded to about 1 km, is sent to the weather service." },
     "step2": { "title": "Add your first clothes", "body": "Ten items are enough for a first outfit. Photograph one item at a time; the app names each one, you just confirm. Then open Today, say where you're going, and the outfit is there." },
     "start": "Start"
   }
