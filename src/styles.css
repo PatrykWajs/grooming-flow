@@ -27,6 +27,8 @@ body {
   --line: #ddd6c7;
   --accent: #5a6b4d;
   --accent-fg: #f4f0e8;
+  /* Warning text: the dark-red on the dark card read 1.8:1 (QA 2026-12-09). */
+  --danger-text: #8c2f2f;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -38,6 +40,7 @@ body {
     --line: #3d3b36;
     --accent: #8fa37c;
     --accent-fg: #1f1f1f;
+    --danger-text: #f0a8a0;
   }
 }
 
@@ -49,6 +52,7 @@ body {
   --line: #3d3b36;
   --accent: #8fa37c;
   --accent-fg: #1f1f1f;
+  --danger-text: #f0a8a0;
 }
 
 html,

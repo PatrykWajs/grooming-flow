@@ -26,13 +26,18 @@ export async function intakeStart(id: string, source: Blob, name: string): Promi
   })
 }
 
-/** The processing result; the picked file is dropped (the cutout is what gets saved). */
+/** The processing result; the picked file is dropped (the cutout is what gets saved), except after an error, so "Try again" has it. */
 export async function intakeFinish(id: string, result: Partial<Omit<IntakeRecord, 'id' | 'createdAt' | 'source' | 'name'>> & { status: IntakeRecord['status'] }): Promise<void> {
   await db.transaction('rw', db.intake, async () => {
     const current = await db.intake.get(id)
     if (!current) return
-    await db.intake.put({ ...current, ...result, source: null })
+    await db.intake.put({ ...current, ...result, source: result.status === 'error' && !String(result.error ?? '').startsWith('UNSUPPORTED_IMAGE') ? current.source : null })
   })
+}
+
+/** "Try again" on a card that failed (a model download blocked, the network gone): back in the queue. */
+export async function intakeRequeue(id: string): Promise<void> {
+  await db.intake.update(id, { status: 'queued', error: null })
 }
 
 export async function intakeFields(id: string, fields: ItemFields, userEdited: string[]): Promise<void> {

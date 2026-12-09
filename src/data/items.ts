@@ -66,9 +66,10 @@ export function toEngineItem(record: ItemRecord, taxonomy: Taxonomy): EngineItem
     colourSecondary: record.colourSecondary,
     pattern: record.pattern,
     material: record.material,
-    warmth: record.warmth,
-    formality: record.formality,
-    seasons: record.seasons,
+    // A value that is not a number (an edited backup) falls back to the type's default.
+    warmth: Number.isFinite(record.warmth) ? record.warmth : defaultsFor(taxonomy, record.subcategory, record.material).warmth,
+    formality: Number.isFinite(record.formality) ? record.formality : defaultsFor(taxonomy, record.subcategory, record.material).formality,
+    seasons: Array.isArray(record.seasons) ? record.seasons : [],
     status: record.status,
     favourite: record.favourite,
     setId: record.setId,
@@ -153,11 +154,20 @@ function daysBetween(from: string, to: string): number {
 }
 
 export async function deleteItem(id: string): Promise<void> {
-  await db.transaction('rw', db.items, db.blobs, async () => {
+  await db.transaction('rw', [db.items, db.blobs, db.outfits, db.moments], async () => {
     const item = await db.items.get(id)
     if (!item) return
     if (item.photoBlobId) await db.blobs.delete(item.photoBlobId)
     if (item.thumbBlobId) await db.blobs.delete(item.thumbBlobId)
     await db.items.delete(id)
+    // Planned outfits (not yet worn) that hold the item go too, so "Coming days" and
+    // Today never show a piece that no longer exists; worn history stays as it was.
+    const moments = await db.moments.filter((m) => !m.confirmedOutfitId && !!m.plannedOutfitId).toArray()
+    for (const m of moments) {
+      const outfit = await db.outfits.get(m.plannedOutfitId as string)
+      if (!outfit || !outfit.itemIds.includes(id)) continue
+      await db.outfits.delete(outfit.id)
+      await db.moments.update(m.id, { plannedOutfitId: null })
+    }
   })
 }

@@ -115,6 +115,14 @@ export function weatherForWindow(forecast: ForecastResult | null, date: string, 
   return null
 }
 
+/** "Try again" on Today: fetch the forecast now, ignoring the three-hour cache. */
+export async function refreshForecast(): Promise<boolean> {
+  const settings = await getSettings()
+  if (settings.lat == null || settings.lon == null) return false
+  const result = await getForecast(openMeteo, settings.lat, settings.lon, true)
+  return !!result && !result.stale
+}
+
 async function forecastFor(settings: SettingsRecord): Promise<ForecastResult | null> {
   if (settings.lat == null || settings.lon == null) return null
   return getForecast(openMeteo, settings.lat, settings.lon)
@@ -264,9 +272,18 @@ export async function alternativesFor(day: DayModel, view: MomentView, outfit: O
   const target = again.moments.find((m) => m.key === view.key)
   const seen = new Set<string>()
   const out: OutfitProposal[] = []
+  const kept = new Set(locked)
   for (const o of target?.outfits ?? []) {
     const id = o.slots[slotId]
     if (!id || seen.has(id)) continue
+    // Not an item already worn elsewhere in this outfit (a second accessory slot offered its twin).
+    if (kept.has(id)) continue
+    // Only this piece changes, and every other piece stays (a belt swap once changed the
+    // jacket); new shoes may bring the belt that matches them (R01).
+    const mayChange = new Set([slotId, ...(slotId === 'shoes' ? ['belt'] : [])])
+    const keptSlots = Object.entries(outfit.slots).filter(([s]) => !mayChange.has(s))
+    if (keptSlots.some(([s, v]) => o.slots[s] !== v)) continue
+    if (Object.keys(o.slots).some((s) => !mayChange.has(s) && !(s in outfit.slots))) continue
     seen.add(id)
     out.push(o)
   }
@@ -292,7 +309,7 @@ async function planHistory(date: string): Promise<PlanHistory> {
  * Today's own pending outfits are taken as worn, so tomorrow does not repeat
  * them.
  */
-export async function planAhead(days: number, occasionId: string): Promise<{ planned: number }> {
+export async function planAhead(days: number, occasionId: string): Promise<{ planned: number; wanted: number; missing: string[] }> {
   const count = Math.max(1, Math.min(PLAN_MAX_DAYS, Math.round(days)))
   const [settings, data, items, prefs] = await Promise.all([getSettings(), loadEngineData(), db.items.toArray(), db.preferences.toArray()])
   const forecast = await forecastFor(settings)
@@ -343,10 +360,12 @@ export async function planAhead(days: number, occasionId: string): Promise<{ pla
     { results: 3 },
   )
   let planned = 0
+  const missing: string[] = []
   for (const r of results) {
     const moment = toPlan.get(r.key)
     if (!moment) continue
     if (!r.outfit) {
+      missing.push(moment.date)
       // No outfit for a moment the planner made: drop it (it showed nowhere and blocked the next plan).
       if (moment.createdBy === 'planner') await deleteMoment(moment.id)
       continue
@@ -357,7 +376,7 @@ export async function planAhead(days: number, occasionId: string): Promise<{ pla
     planned++
   }
   await updateSettings({ planDays: count })
-  return { planned }
+  return { planned, wanted: toPlan.size, missing: [...new Set(missing)].sort() }
 }
 
 /** Drops what plan-ahead made from today on: its moments, and its outfits on the user's own moments. Worn moments and kept outfits stay. */

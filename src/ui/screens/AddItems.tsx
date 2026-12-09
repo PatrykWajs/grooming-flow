@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { aiClient } from '../../ai/client'
 import { applySubcategoryChange, cardFromIntake, intakeResult, MAX_BATCH, newCard, processCard, requestPersistence, saveCard, type EditableFields, type ReviewCard } from '../../app/addItems'
 import { updateSettings } from '../../data/db'
-import { intakeAll, intakeDone, intakeDuplicate, intakeFields, intakeFinish, intakeStart } from '../../data/intake'
+import { intakeAll, intakeDone, intakeDuplicate, intakeFields, intakeFinish, intakeRequeue, intakeStart } from '../../data/intake'
 import { Button, Card, Screen, Sheet } from '../components'
 import { useEngineData, useItems, useLabel, useSettings } from '../hooks'
 import { navigate } from '../router'
@@ -120,6 +120,13 @@ export function AddItems() {
     toast(t('add.saved', { count: ready.length }), 'success')
   }
 
+  async function retry(card: ReviewCard) {
+    await intakeRequeue(card.id)
+    const again: ReviewCard = { ...card, status: 'queued', error: undefined }
+    update(card.id, () => again)
+    queueProcess(again)
+  }
+
   function discard(card: ReviewCard) {
     void intakeDone(card.id)
     if (card.thumbUrl) URL.revokeObjectURL(card.thumbUrl)
@@ -204,10 +211,17 @@ export function AddItems() {
                     {card.status === 'queued' && <p className="text-[var(--muted)]">…</p>}
                     {card.status === 'error' && (
                       <>
-                        <p className="text-[#8c2f2f]">{card.error?.startsWith('UNSUPPORTED_IMAGE') ? t('add.unsupported', { type: card.error.split(':')[1] }) : `${t('add.error')}: ${card.error}`}</p>
-                        <Button tone="ghost" className="mt-2" onClick={() => discard(card)}>
-                          {t('add.discard')}
-                        </Button>
+                        <p className="text-[var(--danger-text)]">{card.error?.startsWith('UNSUPPORTED_IMAGE') ? t('add.unsupported', { type: card.error.split(':')[1] }) : t('add.errorRetry')}</p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {!card.error?.startsWith('UNSUPPORTED_IMAGE') && card.source.size > 0 && (
+                            <Button tone="secondary" onClick={() => void retry(card)}>
+                              {t('today.retry')}
+                            </Button>
+                          )}
+                          <Button tone="ghost" onClick={() => discard(card)}>
+                            {t('add.discard')}
+                          </Button>
+                        </div>
                       </>
                     )}
                     {card.status === 'saved' && card.fields && (

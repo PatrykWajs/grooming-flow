@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
-import { intakeAll, intakeDone, intakeDuplicate, intakeFields, intakeFinish, intakeStart } from './intake'
+import { intakeAll, intakeDone, intakeDuplicate, intakeFields, intakeFinish, intakeRequeue, intakeStart } from './intake'
 
 const fields = { category: 'tops' as const, subcategory: 'polo', colourPrimary: 'navy', colourSecondary: null, pattern: 'solid' as const, material: 'cotton' as const, warmth: 2, formality: 3, brand: '', notes: '' }
 
@@ -51,5 +51,16 @@ describe('add queue on disk', () => {
     expect(row.status).toBe('error')
     expect(row.error).toContain('UNSUPPORTED_IMAGE')
     expect(row.source).toBeNull()
+  })
+
+  it('a photo that failed for a passing reason keeps its file, and Try again queues it once more (QA 2026-12-09)', async () => {
+    await intakeStart('y', new Blob([new Uint8Array(3)]), 'shirt.jpg')
+    await intakeFinish('y', { status: 'error', error: 'Failed to fetch' })
+    let [row] = await intakeAll()
+    expect(row.source?.size).toBe(3)
+    await intakeRequeue('y')
+    ;[row] = await intakeAll()
+    expect(row.status).toBe('queued')
+    expect(row.error).toBeNull()
   })
 })

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { importBackup } from '../../app/backup'
+import { BACKUP_NEWER, importBackup } from '../../app/backup'
 import { updateSettings } from '../../data/db'
 import { Button, Card } from '../components'
 import { useAppStore } from '../store'
@@ -36,7 +36,7 @@ export function Onboarding() {
       toast(t('settings.restored', { items: r.items, days: r.days }), 'success')
       navigate({ name: 'today' })
     } catch (error) {
-      toast((error as Error).message, 'error')
+      toast((error as Error).message === BACKUP_NEWER ? t('settings.restoreNewer') : t('settings.restoreInvalid'), 'error')
     }
   }
 

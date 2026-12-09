@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { addMoment, alternativesFor, clearPlan, formatAge, loadDay, occasionFor, PLAN_MAX_DAYS, planAhead, rateMoment, removeMoment, undoWear, wearOutfit, windowForToday, type DayModel, type MomentView } from '../../app/today'
+import { addMoment, alternativesFor, clearPlan, refreshForecast, formatAge, loadDay, occasionFor, PLAN_MAX_DAYS, planAhead, rateMoment, removeMoment, undoWear, wearOutfit, windowForToday, type DayModel, type MomentView } from '../../app/today'
 import { momentsBetween, shiftDate } from '../../data/checkin'
 import { allClean } from '../../data/items'
 import { db, today as todayDate, type OutfitRecord } from '../../data/db'
@@ -26,8 +26,31 @@ export function Today() {
   const { t } = useTranslation()
   const label = useLabel()
   const toast = useAppStore((s) => s.toast)
-  const today = todayDate()
+  const [today, setToday] = useState(todayDate)
   const [date, setDate] = useState(today)
+
+  // A home-screen app resumes without a reload: after midnight the screen still
+  // showed yesterday and the first tap logged to it. Move to the new day when the
+  // app comes back to the front or the minute turns over.
+  useEffect(() => {
+    const check = () => {
+      const now = todayDate()
+      if (now === today) return
+      setDate((shown) => (shown === today ? now : shown))
+      setToday(now)
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') check()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', check)
+    const timer = setInterval(check, 60000)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', check)
+      clearInterval(timer)
+    }
+  }, [today])
   const [day, setDay] = useState<DayModel | null>(null)
   const [loading, setLoading] = useState(true)
   /** Per moment: the index of the suggestion on show, or a swapped outfit. */
@@ -109,7 +132,11 @@ export function Today() {
     await act(async () => {
       const result = await planAhead(planDays, occasionId)
       if (result.planned === 0) toast(t('today.planNone'), 'error')
-      else toast(t('today.planDone', { count: result.planned }), 'success')
+      else if (result.missing.length > 0) {
+        // Say which days got nothing, instead of a count that hides them.
+        const days = result.missing.map((d) => formatDate(d, lang, { weekday: 'short', day: 'numeric' })).join(', ')
+        toast(t('today.planPartial', { planned: result.planned, wanted: result.wanted, days }), 'error')
+      } else toast(t('today.planDone', { count: result.planned }), 'success')
     })
   }
 
@@ -269,11 +296,19 @@ export function Today() {
       {loading && !day && <p className="text-sm text-[var(--muted)]">{t('common.loading')}</p>}
       {day && (
         <>
-          {!day.forecast && (
+          {!day.forecast && day.settings.lat == null && (
             <Card className="mb-4">
               <p className="text-sm">{t('today.noLocation')}</p>
               <Button tone="secondary" className="mt-3" onClick={() => navigate({ name: 'settings' })}>
                 {t('today.setLocation')}
+              </Button>
+            </Card>
+          )}
+          {!day.forecast && day.settings.lat != null && (
+            <Card className="mb-4">
+              <p className="text-sm">{t('today.noForecast')}</p>
+              <Button tone="secondary" className="mt-3" disabled={busy} onClick={() => void act(async () => void (await refreshForecast()))}>
+                {t('today.retry')}
               </Button>
             </Card>
           )}

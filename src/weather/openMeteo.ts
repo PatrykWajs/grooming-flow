@@ -65,9 +65,10 @@ export const openMeteo: WeatherProvider & Geocoder = {
     if (!response.ok) throw new Error(`Open-Meteo HTTP ${response.status}`)
     const body = (await response.json()) as OpenMeteoResponse
     if (body.error) throw new Error(`Open-Meteo: ${body.reason ?? 'error'}`)
-    const h = body.hourly
+    const h = body.hourly ?? {}
     const times = (h.time ?? []) as string[]
-    const hourly: HourlyWeather[] = times.map((time, i) => ({
+    // Hours with no temperature are skipped (a null read as 0 °C dressed a summer day for winter).
+    const hourly: HourlyWeather[] = times.flatMap((time, i) => (h.apparent_temperature?.[i] == null ? [] : [{
       time,
       temperature: num(h.temperature_2m?.[i]),
       apparent: num(h.apparent_temperature?.[i]),
@@ -79,10 +80,12 @@ export const openMeteo: WeatherProvider & Geocoder = {
       windSpeed: num(h.wind_speed_10m?.[i]),
       weatherCode: num(h.weather_code?.[i]),
       sunshine: num(h.sunshine_duration?.[i]),
-    }))
-    const d = body.daily
+    }]))
+    // An answer with no usable hours is an error, so the last good forecast is kept.
+    if (hourly.length === 0) throw new Error('Open-Meteo: empty forecast')
+    const d = body.daily ?? {}
     const days_ = (d.time ?? []) as string[]
-    const daily: DailyRecord[] = days_.map((date, i) => ({
+    const daily: DailyRecord[] = days_.flatMap((date, i) => (d.apparent_temperature_max?.[i] == null || d.apparent_temperature_min?.[i] == null ? [] : [{
       date,
       sunrise: String(d.sunrise?.[i] ?? ''),
       sunset: String(d.sunset?.[i] ?? ''),
@@ -92,7 +95,7 @@ export const openMeteo: WeatherProvider & Geocoder = {
       apparentMin: num(d.apparent_temperature_min?.[i]),
       precipitationProbabilityMax: num(d.precipitation_probability_max?.[i]),
       precipitationSum: num(d.precipitation_sum?.[i]),
-    }))
+    }]))
     return { providerId: 'open-meteo', fetchedAt: new Date().toISOString(), lat, lon, timezone: body.timezone, hourly, daily }
   },
 

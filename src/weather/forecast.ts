@@ -27,7 +27,8 @@ export async function getForecast(provider: WeatherProvider, lat: number, lon: n
   if (!offline) {
     try {
       const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(), 15000)
+      // With a cached forecast to fall back on, wait less (the screen showed "Loading…" for 15 s).
+      const timer = setTimeout(() => controller.abort(), cached ? 5000 : 10000)
       const forecast = await provider.fetchForecast(lat, lon, 16, controller.signal)
       clearTimeout(timer)
       const record: WeatherCacheRecord = {

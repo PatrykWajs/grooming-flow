@@ -33,7 +33,7 @@ export function Chip({ active, children, onClick, ariaLabel }: { active?: boolea
       aria-pressed={active}
       aria-label={ariaLabel}
       onClick={onClick}
-      className={`min-h-11 rounded-full border px-4 text-sm ${active ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]' : 'border-[var(--line)] bg-[var(--card)]'}`}
+      className={`min-h-11 whitespace-nowrap rounded-full border px-4 text-sm ${active ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]' : 'border-[var(--line)] bg-[var(--card)]'}`}
     >
       {children}
     </button>

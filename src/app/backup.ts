@@ -70,33 +70,85 @@ export function downloadBlob(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 60000)
 }
 
+/** Restore errors the screens translate: the file is not a backup, or it comes from a newer app. */
+export const BACKUP_INVALID = 'BACKUP_INVALID'
+export const BACKUP_NEWER = 'BACKUP_NEWER'
+
+const ITEM_STATUSES = ['active', 'wash', 'stored', 'retired']
+const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0
+const withId = <T,>(rows: unknown): T[] => (Array.isArray(rows) ? rows.filter((r): r is T => !!r && typeof r === 'object' && isText((r as { id?: unknown }).id)) : [])
+
+/** An item record the app can show: the text fields it needs, numbers where numbers belong. Others are skipped. */
+function cleanItem(raw: Record<string, unknown>): Record<string, unknown> | null {
+  if (!isText(raw.id) || !isText(raw.category) || !isText(raw.subcategory) || !isText(raw.colourPrimary)) return null
+  const n = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback)
+  return {
+    ...raw,
+    status: ITEM_STATUSES.includes(raw.status as string) ? raw.status : 'active',
+    pattern: isText(raw.pattern) ? raw.pattern : 'solid',
+    material: isText(raw.material) ? raw.material : 'cotton',
+    userEdited: Array.isArray(raw.userEdited) ? raw.userEdited : [],
+    seasons: Array.isArray(raw.seasons) ? raw.seasons : [],
+    wearCount: n(raw.wearCount, 0),
+    eligibleDays: n(raw.eligibleDays, 0),
+    wearsSinceWash: n(raw.wearsSinceWash, 0),
+    wearMore: n(raw.wearMore, 0),
+    lastWorn: isText(raw.lastWorn) ? raw.lastWorn : null,
+    addedAt: isText(raw.addedAt) ? raw.addedAt : nowIso().slice(0, 10),
+  }
+}
+
 export async function importBackup(file: Blob): Promise<{ items: number; days: number }> {
-  const bytes = new Uint8Array(await file.arrayBuffer())
-  const unzipped = await new Promise<Unzipped>((resolve, reject) => unzip(bytes, (err, out) => (err ? reject(err) : resolve(out))))
-  const dataFile = unzipped['data.json']
-  if (!dataFile) throw new Error('not a Grooming Flow backup (data.json missing)')
-  const data = JSON.parse(strFromU8(dataFile)) as BackupData
-  if (data.app !== APP) throw new Error('not a Grooming Flow backup')
-  if (data.version > BACKUP_VERSION) throw new Error(`backup version ${data.version} is newer than this app`)
+  let data: BackupData
+  let unzipped: Unzipped
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    unzipped = await new Promise<Unzipped>((resolve, reject) => unzip(bytes, (err, out) => (err ? reject(err) : resolve(out))))
+    const dataFile = unzipped['data.json']
+    if (!dataFile) throw new Error(BACKUP_INVALID)
+    data = JSON.parse(strFromU8(dataFile)) as BackupData
+  } catch {
+    throw new Error(BACKUP_INVALID)
+  }
+  if (!data || data.app !== APP || !Array.isArray(data.items)) throw new Error(BACKUP_INVALID)
+  if (data.version > BACKUP_VERSION) throw new Error(BACKUP_NEWER)
+  const items = data.items.map((r) => cleanItem(r as Record<string, unknown>)).filter((r): r is Record<string, unknown> => r !== null)
   const blobRecords: BlobRecord[] = []
-  for (const b of data.blobs) {
+  for (const b of withId<{ id: string; file: string; mime: string }>(data.blobs)) {
     const content = unzipped[b.file]
     if (!content) continue
     blobRecords.push({ id: b.id, mime: b.mime, bytes: new Blob([content as BlobPart], { type: b.mime }) })
   }
-  const moments: MomentRecord[] = data.moments ?? (data.dayPlans ?? []).map(momentFromDayPlan)
+  const moments: MomentRecord[] = Array.isArray(data.moments) ? withId<MomentRecord>(data.moments) : withId<LegacyDayPlanRecord>(data.dayPlans).map(momentFromDayPlan)
   await db.transaction('rw', [db.items, db.outfits, db.moments, db.wearEntries, db.occasions, db.settings, db.preferences, db.blobs], async () => {
     await db.blobs.bulkPut(blobRecords)
-    await db.items.bulkPut(data.items as never[])
-    await db.outfits.bulkPut(data.outfits as never[])
+    await db.items.bulkPut(items as never[])
+    await db.outfits.bulkPut(withId(data.outfits) as never[])
     await db.moments.bulkPut(moments)
-    await db.wearEntries.bulkPut(data.wearEntries as never[])
-    await db.occasions.bulkPut(data.occasions as never[])
-    await db.preferences.bulkPut(data.preferences as never[])
-    const settings = (data.settings as { id: string }[]).find((s) => s.id === 'settings')
+    await db.wearEntries.bulkPut(withId(data.wearEntries) as never[])
+    await db.occasions.bulkPut(withId(data.occasions) as never[])
+    await db.preferences.bulkPut(withId(data.preferences) as never[])
+    const settings = withId<{ id: string }>(data.settings).find((s) => s.id === 'settings')
     if (settings) await db.settings.put({ ...settings, id: 'settings' } as never)
+    // The wear history wins over the stored counters: a restore merges histories,
+    // so an older file reset the counters while the wears stayed (QA 2026-12-09).
+    const entries = await db.wearEntries.toArray()
+    const dates = new Map<string, Set<string>>()
+    for (const e of entries) {
+      const set = dates.get(e.itemId) ?? new Set<string>()
+      set.add(e.date)
+      dates.set(e.itemId, set)
+    }
+    const all = await db.items.toArray()
+    await db.items.bulkPut(
+      all.map((item) => {
+        const worn = [...(dates.get(item.id) ?? [])].sort()
+        const last = worn.length ? worn[worn.length - 1] : null
+        return { ...item, wearCount: Math.max(item.wearCount, worn.length), lastWorn: last && (!item.lastWorn || last > item.lastWorn) ? last : item.lastWorn }
+      }),
+    )
   })
-  return { items: data.items.length, days: new Set(moments.map((m) => m.date)).size }
+  return { items: items.length, days: new Set(moments.map((m) => m.date)).size }
 }
 
 export async function deleteEverything(): Promise<void> {

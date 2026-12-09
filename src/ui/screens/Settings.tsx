@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { deleteEverything, downloadBlob, exportBackup, importBackup } from '../../app/backup'
+import { BACKUP_NEWER, deleteEverything, downloadBlob, exportBackup, importBackup } from '../../app/backup'
 import { updateSettings, type SettingsRecord } from '../../data/db'
 import { LANGUAGE_STORAGE_KEY } from '../../i18n'
 import { collectDiagnostics, type Diagnostics } from '../../platform/diagnostics'
@@ -18,17 +18,37 @@ export function LocationPicker({ settings, compact = false }: { settings: Settin
   const { t, i18n } = useTranslation()
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<GeoResult[]>([])
+  const [searchState, setSearchState] = useState<'idle' | 'none' | 'failed'>('idle')
   const [locating, setLocating] = useState(false)
   const toast = useAppStore((s) => s.toast)
 
   useEffect(() => {
     if (query.trim().length < 2) {
       setResults([])
+      setSearchState('idle')
       return
     }
     const controller = new AbortController()
-    const timer = setTimeout(() => {
-      openMeteo.search(query.trim(), i18n.language, controller.signal).then(setResults).catch(() => setResults([]))
+    let timedOut = false
+    const timer = setTimeout(async () => {
+      const giveUp = setTimeout(() => {
+        timedOut = true
+        controller.abort()
+      }, 8000)
+      try {
+        // Greek input in the English app (or the reverse) found nothing: try the other language too.
+        let found = await openMeteo.search(query.trim(), i18n.language, controller.signal)
+        if (found.length === 0) found = await openMeteo.search(query.trim(), i18n.language.startsWith('el') ? 'en' : 'el', controller.signal)
+        setResults(found)
+        setSearchState(found.length ? 'idle' : 'none')
+      } catch {
+        if (!controller.signal.aborted || timedOut) {
+          setResults([])
+          setSearchState('failed')
+        }
+      } finally {
+        clearTimeout(giveUp)
+      }
     }, 300)
     return () => {
       clearTimeout(timer)
@@ -43,16 +63,20 @@ export function LocationPicker({ settings, compact = false }: { settings: Settin
   }
 
   function gps() {
-    if (!navigator.geolocation) return
+    if (!navigator.geolocation) {
+      toast(t('settings.gpsUnavailable'), 'error')
+      return
+    }
     setLocating(true)
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
-        await updateSettings({ locationName: `${pos.coords.latitude.toFixed(2)}, ${pos.coords.longitude.toFixed(2)}`, lat: pos.coords.latitude, lon: pos.coords.longitude })
+        await updateSettings({ locationName: t('settings.myPosition'), lat: pos.coords.latitude, lon: pos.coords.longitude })
         setLocating(false)
       },
-      () => {
+      (error) => {
         setLocating(false)
-        toast(t('settings.noLocation'), 'error')
+        // One text per cause: permission off, no position, too slow.
+        toast(error.code === 1 ? t('settings.gpsDenied') : error.code === 3 ? t('settings.gpsTimeout') : t('settings.gpsUnavailable'), 'error')
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 },
     )
@@ -77,6 +101,11 @@ export function LocationPicker({ settings, compact = false }: { settings: Settin
             </li>
           ))}
         </ul>
+      )}
+      {searchState !== 'idle' && results.length === 0 && (
+        <p className="mt-2 text-sm text-[var(--muted)]" role="status">
+          {searchState === 'none' ? t('settings.searchNone') : t('settings.searchFailed')}
+        </p>
       )}
       {compact && settings.locationName && <p className="mt-2 text-sm font-semibold">{settings.locationName}</p>}
     </div>
@@ -105,8 +134,18 @@ export function Settings() {
     )
   }
 
-  const daysSinceBackup = settings.lastBackupAt ? (Date.now() - Date.parse(settings.lastBackupAt)) / 86400000 : Infinity
-  const nudge = daysSinceBackup > 30 ? t('settings.backupNudgeDays') : settings.itemsSinceBackup >= 25 ? t('settings.backupNudgeItems') : null
+  const daysSinceBackup = settings.lastBackupAt ? (Date.now() - Date.parse(settings.lastBackupAt)) / 86400000 : null
+  // No backup yet: say so once there is something worth keeping (10 items), not "over 30 days old".
+  const nudge =
+    daysSinceBackup === null
+      ? settings.itemsSinceBackup >= 10
+        ? t('settings.backupNudgeFirst')
+        : null
+      : daysSinceBackup > 30
+        ? t('settings.backupNudgeDays')
+        : settings.itemsSinceBackup >= 25
+          ? t('settings.backupNudgeItems')
+          : null
 
   async function backup() {
     const { blob, filename } = await exportBackup()
@@ -120,7 +159,7 @@ export function Settings() {
       const r = await importBackup(file)
       toast(t('settings.restored', { items: r.items, days: r.days }), 'success')
     } catch (error) {
-      toast((error as Error).message, 'error')
+      toast((error as Error).message === BACKUP_NEWER ? t('settings.restoreNewer') : t('settings.restoreInvalid'), 'error')
     }
   }
 
@@ -158,7 +197,7 @@ export function Settings() {
         <Card>
           <h2 className="mb-2 font-semibold">{t('settings.backup')}</h2>
           <p className="text-sm text-[var(--muted)]">{settings.lastBackupAt ? t('settings.lastBackup', { date: formatDate(settings.lastBackupAt.slice(0, 10), label.lang, { day: 'numeric', month: 'short', year: 'numeric' }) }) : t('settings.neverBackedUp')}</p>
-          {nudge && <p className="mt-1 text-sm text-[#8c2f2f]">{t('settings.backupNudge', { reason: nudge })}</p>}
+          {nudge && <p className="mt-1 text-sm text-[var(--danger-text)]">{t('settings.backupNudge', { reason: nudge })}</p>}
           <div className="mt-3 flex flex-wrap gap-2">
             <Button onClick={() => void backup()}>{t('settings.backupNow')}</Button>
             <Button tone="secondary" onClick={() => restoreRef.current?.click()}>
@@ -180,7 +219,7 @@ export function Settings() {
         </Card>
 
         <Card>
-          <h2 className="mb-2 font-semibold text-[#8c2f2f]">{t('settings.deleteAll')}</h2>
+          <h2 className="mb-2 font-semibold text-[var(--danger-text)]">{t('settings.deleteAll')}</h2>
           <p className="text-xs text-[var(--muted)]">{t('settings.deleteAllHint')}</p>
           <div className="mt-2 flex gap-2">
             <input className={`${selectClass} flex-1`} value={deleteText} onChange={(e) => setDeleteText(e.target.value)} aria-label="DELETE" />

@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { loadEngineData } from '../engine/testing/loadData'
 import { estimatedWindow } from '../engine/weather'
-import { confirmMoment, createMoment, deleteMoment, unconfirmMoment, wearContext } from './checkin'
+import { confirmMoment, createMoment, deleteMoment, shiftDate, unconfirmMoment, wearContext } from './checkin'
 import { db, type ItemRecord, type OutfitRecord } from './db'
 import { buildItem } from './items'
 
@@ -150,5 +150,48 @@ describe('check-in per moment', () => {
     const own = await wearContext('2026-10-06', { excludeMomentId: tomorrow.id })
     expect(own.wornRecently.get(w.polo.id)).toBeUndefined()
     expect(own.wornRecently.get(w.shirt.id)).toBe(1)
+  })
+})
+
+describe('a small wardrobe over a week (QA 2026-12-09)', () => {
+  beforeEach(async () => {
+    await db.delete()
+    await db.open()
+  })
+
+  it('three tops, two trousers, one outfit a day: laundry comes back; a day blocked by the wash gets one tap, never a dead end', async () => {
+    const make = (subcategory: string, category: ItemRecord['category'], colour: string, material: ItemRecord['material'] = 'cotton') =>
+      buildItem(data.taxonomy, { category, subcategory, colourPrimary: colour, pattern: 'solid', material })
+    const wardrobe = [
+      make('dress-shirt', 'tops', 'white'), make('dress-shirt', 'tops', 'light-blue'), make('polo', 'tops', 'navy'),
+      make('chinos', 'bottoms', 'navy'), make('chinos', 'bottoms', 'beige'),
+      make('loafers', 'shoes', 'brown', 'leather'), make('leather-dress', 'belts', 'brown', 'leather'),
+    ]
+    await db.items.bulkPut(wardrobe)
+    const { recommend } = await import('../engine/recommend')
+    const { makeContext } = await import('../engine/context')
+    const { toEngineItem, returnFromWash, allClean } = await import('./items')
+    let tapsNeeded = 0
+    for (let d = 0; d < 7; d++) {
+      const date = shiftDate('2026-12-07', d)
+      await returnFromWash(date, 3)
+      let items = (await db.items.toArray()).map((i) => toEngineItem(i, data.taxonomy))
+      let result = recommend(makeContext(date, items, mild, office), data)
+      if (result.outfits.length === 0) {
+        // What Today offers on this day: the clothes in the wash would dress it, "All clean".
+        const clean = items.map((i) => (i.status === 'wash' ? { ...i, status: 'active' as const } : i))
+        expect(recommend(makeContext(date, clean, mild, office), data).outfits.length, `${date}: dead end`).toBeGreaterThan(0)
+        tapsNeeded++
+        await allClean()
+        items = (await db.items.toArray()).map((i) => toEngineItem(i, data.taxonomy))
+        result = recommend(makeContext(date, items, mild, office), data)
+      }
+      const top = result.outfits[0]
+      const record = outfit(`o${d}`, top.slots)
+      await db.outfits.put(record)
+      const m = await createMoment({ date, occasionId: 'office' })
+      await confirmMoment(m.id, record, office, mild, data, settings)
+    }
+    expect(tapsNeeded).toBeLessThanOrEqual(1)
   })
 })

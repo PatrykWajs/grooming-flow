@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { loadEngineData } from '../engine/testing/loadData'
 import { db } from './db'
-import { allClean, buildItem, returnFromWash, userEditItem } from './items'
+import { allClean, buildItem, deleteItem, returnFromWash, userEditItem } from './items'
 
 const data = loadEngineData()
 
@@ -56,5 +56,26 @@ describe('laundry returns by itself (QA 2026-12-09)', () => {
     expect(await returnFromWash('2026-12-09', 3)).toBe(0)
     expect((await db.items.get(tee.id))!.washedAt).toBe('2026-12-09')
     expect(await returnFromWash('2026-12-12', 3)).toBe(1)
+  })
+})
+
+describe('deleting an item (QA 2026-12-09)', () => {
+  beforeEach(async () => {
+    await db.delete()
+    await db.open()
+  })
+
+  it('removes the planned outfits that hold it and leaves the others', async () => {
+    const chinos = buildItem(data.taxonomy, { category: 'bottoms', subcategory: 'chinos', colourPrimary: 'navy', pattern: 'solid', material: 'cotton' })
+    const jeans = buildItem(data.taxonomy, { category: 'bottoms', subcategory: 'jeans', colourPrimary: 'denim', pattern: 'solid', material: 'denim' })
+    await db.items.bulkPut([chinos, jeans])
+    const outfit = (id: string, itemIds: string[]) => ({ id, itemIds, slots: { bottoms: itemIds[0] }, reason: '[]', score: 0.8, createdAt: '2026-12-09T00:00:00Z', source: 'plan' as const })
+    await db.outfits.bulkPut([outfit('o1', [chinos.id]), outfit('o2', [jeans.id])])
+    const moment = (id: string, plannedOutfitId: string) => ({ id, date: '2026-12-10', occasionId: 'office', start: null, end: null, createdAt: '2026-12-09T00:00:00Z', createdBy: 'planner' as const, weatherSnapshot: null, plannedOutfitId, confirmedOutfitId: null, lockedItemIds: [], rating: null, note: '', confirmedAt: null, eligibleItemIds: [] })
+    await db.moments.bulkPut([moment('m1', 'o1'), moment('m2', 'o2')])
+    await deleteItem(chinos.id)
+    expect(await db.outfits.get('o1')).toBeUndefined()
+    expect((await db.moments.get('m1'))!.plannedOutfitId).toBeNull()
+    expect((await db.moments.get('m2'))!.plannedOutfitId).toBe('o2')
   })
 })

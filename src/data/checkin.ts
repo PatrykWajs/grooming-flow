@@ -181,7 +181,8 @@ export async function unconfirmMoment(momentId: string): Promise<void> {
         }
       }),
     )
-    await db.moments.put({ ...moment, confirmedOutfitId: null, confirmedAt: null, eligibleItemIds: [], washedItemIds: [] })
+    // The rating belonged to the outfit that is no longer worn.
+    await db.moments.put({ ...moment, confirmedOutfitId: null, confirmedAt: null, eligibleItemIds: [], washedItemIds: [], rating: null })
   })
 }
 
