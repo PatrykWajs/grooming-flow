@@ -168,3 +168,54 @@ describe('QA review 2026-12-08', () => {
     expect(rainy.outfits[0].reasons.map((r) => r.key)).not.toContain('reason.noWaterproofShoes')
   })
 })
+
+describe('QA 2026-12-09', () => {
+  it('a cold day takes the winter coat over a blazer', () => {
+    const items = [
+      item('dress-shirt', 'white'), item('sweater', 'navy', 'knit'), item('dress-trousers', 'grey', 'wool'),
+      item('derbies-oxfords', 'black', 'leather'), item('leather-dress', 'black', 'leather'),
+      item('blazer', 'navy', 'wool'), item('overcoat', 'charcoal', 'wool'),
+    ]
+    const result = run(items, 'office', wx('cold', 4))
+    expect(find(items, result.outfits[0].slots.outer).subcategory).toBe('overcoat')
+  })
+
+  it('a tie only under a blazer or a suit jacket', () => {
+    const items = [item('dress-shirt', 'white'), item('chinos', 'navy'), item('loafers', 'brown', 'leather'), item('leather-dress', 'brown', 'leather'), item('tie', 'burgundy', 'other')]
+    for (const occasion of ['office', 'evening', 'date']) {
+      for (const outfit of run(items, occasion, wx('warm', 26)).outfits) expect(outfit.itemIds, occasion).not.toContain(items[4].id)
+    }
+  })
+
+  it('a smart meeting on a warm day wears its blazer; a hot day adds no false "no matching coat" note', () => {
+    const items = [
+      item('dress-shirt', 'white'), item('dress-trousers', 'grey', 'wool'), item('derbies-oxfords', 'brown', 'leather'),
+      item('leather-dress', 'brown', 'leather'), item('blazer', 'navy', 'linen'),
+    ]
+    const warm = run(items, 'smart', wx('warm', 26))
+    expect(warm.outfits[0].slots.outer).toBe(items[4].id)
+    const hotItems = [...items.filter((i) => i.subcategory !== 'dress-trousers'), item('chinos', 'beige')]
+    const hot = run(hotItems, 'smart', wx('hot', 31))
+    expect(hot.outfits[0].reasons.map((r) => r.key)).not.toContain('reason.slotRelaxed')
+  })
+})
+
+describe('QA 2026-12-09, second pass', () => {
+  it('a smart meeting on a warm day with only a wool blazer: no outfit note about a missing jacket', () => {
+    const items = [item('dress-shirt', 'white'), item('chinos', 'beige'), item('derbies-oxfords', 'brown', 'leather'), item('leather-dress', 'brown', 'leather'), item('blazer', 'navy', 'wool')]
+    const r = run(items, 'smart', wx('warm', 26))
+    expect(r.outfits.length).toBeGreaterThan(0)
+    expect(r.outfits[0].reasons.map((x) => x.key)).not.toContain('reason.slotRelaxed')
+  })
+
+  it('a smart meeting on a cold day keeps its jacket even when a warm overcoat is owned', () => {
+    const items = [
+      item('dress-shirt', 'white'), item('sweater', 'navy', 'knit'), item('dress-trousers', 'grey', 'wool'),
+      item('derbies-oxfords', 'black', 'leather'), item('leather-dress', 'black', 'leather'),
+      item('blazer', 'navy', 'wool'), item('overcoat', 'charcoal', 'wool'),
+    ]
+    const r = run(items, 'smart', wx('cold', 4))
+    expect(['blazer', 'overcoat']).toContain(find(items, r.outfits[0].slots.outer).subcategory)
+    expect(r.outfits[0].reasons.map((x) => x.key)).not.toContain('reason.slotRelaxed')
+  })
+})

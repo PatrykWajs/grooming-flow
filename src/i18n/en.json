@@ -36,6 +36,7 @@
     "nothingEligible": "Nothing in the wardrobe fits this weather and occasion.",
     "noCombination": "No combination passes the style rules for this. Try another occasion or add clothes.",
     "missingSlots": "Nothing in the wardrobe fits for: {{slots}}. Add clothes or pick another occasion.",
+    "washBlocked": "Some of the clothes for this are in the wash. Are they clean now?",
     "needSuit": "A formal event needs a suit. Add the suit jacket and its trousers.",
     "confirmed": "Logged. Have a good one.",
     "rateUp": "Liked it",
@@ -88,7 +89,7 @@
     "title": "Add clothes",
     "pick": "Choose photos",
     "camera": "Take a photo",
-    "hint": "One photo per item, up to 50 at once. A plain background and daylight help.",
+    "hint": "One item per photo, up to 50 at once: laid flat or on a hanger, plain background, daylight. The first time, the app downloads about 140 MB once, so Wi-Fi is best.",
     "processing": "Processing {{done}} of {{total}}",
     "models": "Downloading the models… {{percent}} %",
     "modelsHint": "One-time download of about {{mb}} MB, kept on your phone. Photos never leave the device.",
@@ -172,6 +173,7 @@
     "installHint": "On iPhone: Share, then Add to Home Screen. On Android: menu, then Install app."
   },
   "onboarding": {
+    "restore": "Coming from another phone? Restore a backup",
     "install": { "title": "First, install the app", "body": "On iPhone, storage is only safe for an app on the home screen: tap Share, then Add to Home Screen, and open it from there. On Android: menu, then Install app.", "later": "I'll do it later" },
     "step1": { "title": "Where are you?", "body": "The forecast for your location decides the outfit. Nothing is tracked; the choice stays on this phone." },
     "step2": { "title": "Add your first clothes", "body": "Ten items are enough for a first outfit. Photograph one item at a time; the app names each one, you just confirm. Then open Today, say where you're going, and the outfit is there." },

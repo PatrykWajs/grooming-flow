@@ -137,6 +137,7 @@ export async function confirmMoment(momentId: string, outfit: OutfitRecord, occa
         eligibleDays: item.eligibleDays + (eligible ? 1 : 0),
         wearsSinceWash,
         status: toWash ? ('wash' as const) : item.status,
+        washedAt: toWash ? moment.date : item.washedAt,
       }
     })
     await db.items.bulkPut(updates)
@@ -176,6 +177,7 @@ export async function unconfirmMoment(momentId: string): Promise<void> {
           wearsSinceWash: undoWear ? Math.max(0, item.wearsSinceWash - 1) : item.wearsSinceWash,
           // Back from the wash when this confirmation sent it there.
           status: washed.has(item.id) && item.status === 'wash' ? ('active' as const) : item.status,
+          washedAt: washed.has(item.id) && item.status === 'wash' ? null : item.washedAt,
         }
       }),
     )

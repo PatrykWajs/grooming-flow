@@ -111,7 +111,45 @@ export function mergePrediction(item: ItemRecord, prediction: Partial<ItemRecord
 }
 
 export async function setStatus(id: string, status: ItemRecord['status']): Promise<void> {
-  await db.items.update(id, status === 'active' ? { status, wearsSinceWash: 0 } : { status })
+  if (status === 'active') await db.items.update(id, { status, wearsSinceWash: 0, washedAt: null })
+  else if (status === 'wash') await db.items.update(id, { status, washedAt: today() })
+  else await db.items.update(id, { status })
+}
+
+/** "All clean": every item in the wash comes back at once. */
+export async function allClean(): Promise<void> {
+  await db.transaction('rw', db.items, async () => {
+    const inWash = await db.items.where('status').equals('wash').toArray()
+    for (const item of inWash) await db.items.update(item.id, { status: 'active', wearsSinceWash: 0, washedAt: null })
+  })
+}
+
+/**
+ * Laundry without a tap: items that went to the wash `days` or more days before
+ * `date` come back clean. An item in the wash with no date (older data, or set by
+ * hand before 2026-12-09) gets today's date, so it comes back `days` later.
+ * Returns how many came back. Called when Today loads, never inside a live query.
+ */
+export async function returnFromWash(date: string, days: number): Promise<number> {
+  return db.transaction('rw', db.items, async () => {
+    const inWash = await db.items.where('status').equals('wash').toArray()
+    let back = 0
+    for (const item of inWash) {
+      if (!item.washedAt) {
+        await db.items.update(item.id, { washedAt: date })
+        continue
+      }
+      if (daysBetween(item.washedAt, date) >= days) {
+        await db.items.update(item.id, { status: 'active', wearsSinceWash: 0, washedAt: null })
+        back++
+      }
+    }
+    return back
+  })
+}
+
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.UTC(+to.slice(0, 4), +to.slice(5, 7) - 1, +to.slice(8, 10)) - Date.UTC(+from.slice(0, 4), +from.slice(5, 7) - 1, +from.slice(8, 10))) / 86400000)
 }
 
 export async function deleteItem(id: string): Promise<void> {

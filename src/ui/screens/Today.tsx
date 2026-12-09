@@ -3,10 +3,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { addMoment, alternativesFor, clearPlan, formatAge, loadDay, occasionFor, PLAN_MAX_DAYS, planAhead, rateMoment, removeMoment, undoWear, wearOutfit, windowForToday, type DayModel, type MomentView } from '../../app/today'
 import { momentsBetween, shiftDate } from '../../data/checkin'
+import { allClean } from '../../data/items'
 import { db, today as todayDate, type OutfitRecord } from '../../data/db'
 import type { OutfitProposal } from '../../engine/types'
 import { estimatedWindow } from '../../engine/weather'
-import { Button, Card, Chip, Empty, Screen, Sheet } from '../components'
+import { Button, Card, Chip, Empty, ItemThumb, Screen, Sheet } from '../components'
 import { formatDate, useLabel } from '../hooks'
 import { OutfitCard } from '../OutfitCard'
 import { composeReason } from '../reason'
@@ -181,6 +182,13 @@ export function Today() {
               </Button>
             </div>
           </>
+        ) : !current && view.blockedByWash ? (
+          <Empty
+            title={label.occasion(view.occasion.id)}
+            body={t('today.washBlocked')}
+            cta={t('wardrobe.markAllClean')}
+            onCta={() => void act(() => allClean())}
+          />
         ) : !current ? (
           <Empty
             title={label.occasion(view.occasion.id)}
@@ -373,17 +381,14 @@ export function Today() {
                   if (!item) return null
                   return (
                     <li key={id} className="flex flex-col items-center gap-1">
-                      <button
-                        type="button"
+                      <ItemThumb
+                        item={item}
+                        size="fill"
                         onClick={() => {
                           setSwapped((s) => ({ ...s, [swap.key]: o }))
                           setSwap(null)
                         }}
-                        className="w-full rounded-xl"
-                        aria-label={label.itemName(item)}
-                      >
-                        <OutfitCard outfit={{ slots: { [swap.slot]: id }, itemIds: [id] }} itemsById={day.itemsById} size="md" />
-                      </button>
+                      />
                       <span className="text-center text-[11px] text-[var(--muted)]">{label.itemName(item)}</span>
                     </li>
                   )

@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { importBackup } from '../../app/backup'
 import { updateSettings } from '../../data/db'
 import { Button, Card } from '../components'
+import { useAppStore } from '../store'
 import { useSettings } from '../hooks'
 import { navigate } from '../router'
 import { LocationPicker } from './Settings'
@@ -15,12 +17,27 @@ export function Onboarding() {
   const { t } = useTranslation()
   const settings = useSettings()
   const [step, setStep] = useState(() => (isStandalone() ? 1 : 0))
+  const restoreRef = useRef<HTMLInputElement>(null)
+  const toast = useAppStore((s) => s.toast)
 
   if (!settings) return null
 
   async function finish() {
     await updateSettings({ onboarded: true })
     navigate({ name: 'add' })
+  }
+
+  /** A new phone: restore the backup from the old one and go straight to Today. */
+  async function restore(file: File | undefined) {
+    if (!file) return
+    try {
+      const r = await importBackup(file)
+      await updateSettings({ onboarded: true })
+      toast(t('settings.restored', { items: r.items, days: r.days }), 'success')
+      navigate({ name: 'today' })
+    } catch (error) {
+      toast((error as Error).message, 'error')
+    }
   }
 
   const steps = [
@@ -51,6 +68,14 @@ export function Onboarding() {
       <h1 className="text-3xl font-semibold">{current.title}</h1>
       <p className="mt-3 text-base text-[var(--muted)]">{current.body}</p>
       {current.content && <Card className="mt-6">{current.content}</Card>}
+      {step < 2 && (
+        <p className="mt-6 text-sm">
+          <button type="button" className="min-h-11 text-[var(--accent)] underline underline-offset-4" onClick={() => restoreRef.current?.click()}>
+            {t('onboarding.restore')}
+          </button>
+          <input ref={restoreRef} type="file" accept=".zip,application/zip" hidden onChange={(e) => void restore(e.target.files?.[0])} />
+        </p>
+      )}
       <div className="mt-auto flex items-center justify-between pt-8">
         <span className="text-xs text-[var(--muted)]">
           {step + 1} / {steps.length}

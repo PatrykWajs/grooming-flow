@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { daysBetween } from '../../data/checkin'
-import { db, today, type ItemRecord } from '../../data/db'
-import { setStatus } from '../../data/items'
+import { today, type ItemRecord } from '../../data/db'
+import { allClean } from '../../data/items'
 import { Button, Card, Chip, Empty, ItemThumb, Screen } from '../components'
 import { useEngineData, useItems, useLabel } from '../hooks'
 import { navigate } from '../router'
@@ -71,7 +71,7 @@ export function Wardrobe() {
       {inWash.length > 0 && (
         <Card className="mb-4 flex items-center justify-between gap-3">
           <span className="text-sm">{t('wardrobe.inWash', { count: inWash.length })}</span>
-          <Button tone="secondary" onClick={() => void db.transaction('rw', db.items, () => Promise.all(inWash.map((i) => setStatus(i.id, 'active'))))}>
+          <Button tone="secondary" onClick={() => void allClean()}>
             {t('wardrobe.markAllClean')}
           </Button>
         </Card>

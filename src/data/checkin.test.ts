@@ -109,6 +109,7 @@ describe('check-in per moment', () => {
     await db.outfits.put(o1)
     await confirmMoment(am.id, o1, office, mild, data, settings)
     expect((await itemsById()).get(w.shirt.id)!.status).toBe('wash')
+    expect((await itemsById()).get(w.shirt.id)!.washedAt).toBe(DATE) // the laundry clock starts on the wear day
     await unconfirmMoment(am.id)
     const items = await itemsById()
     expect(items.get(w.shirt.id)!.status).toBe('active')

@@ -6,7 +6,7 @@
  */
 import { confirmMoment, createMoment, deleteMoment, momentsBetween, momentsOn, saveOutfit, shiftDate, unconfirmMoment, updateMoment, wearContext, type CheckinSettings } from '../data/checkin'
 import { db, getSettings, newId, nowIso, today as todayDate, updateSettings, type ItemRecord, type MomentRecord, type OutfitRecord, type PreferenceRecord, type SettingsRecord } from '../data/db'
-import { toEngineItem } from '../data/items'
+import { returnFromWash, toEngineItem } from '../data/items'
 import { emptySignals } from '../engine/context'
 import { loadEngineData } from '../engine/data'
 import { planSequence, type PlanHistory, type PlanStep } from '../engine/plan'
@@ -33,6 +33,8 @@ export interface MomentView {
   reason?: Reason
   plannedOutfit: OutfitRecord | null
   confirmedOutfit: OutfitRecord | null
+  /** No outfit, but there would be one with the clothes now in the wash (Today offers "All clean"). */
+  blockedByWash?: boolean
 }
 
 export interface DayModel {
@@ -170,6 +172,9 @@ export function toProposal(record: OutfitRecord): OutfitProposal {
 }
 
 export async function loadDay(date: string, overrides: DayOverrides = {}): Promise<DayModel> {
+  // Laundry comes back by itself after a few days (no prompt, no setting on a screen).
+  const startSettings = await getSettings()
+  await returnFromWash(todayDate(), startSettings.washReturnDays ?? 3)
   const [settings, data, items, stored, prefs] = await Promise.all([getSettings(), loadEngineData(), db.items.toArray(), momentsOn(date), db.preferences.toArray()])
   const forecast = await forecastFor(settings)
   const itemsById = new Map(items.map((i) => [i.id, i]))
@@ -200,12 +205,24 @@ export async function loadDay(date: string, overrides: DayOverrides = {}): Promi
       outfits = weather ? result.outfits : result.outfits.map((o) => ({ ...o, reasons: o.reasons.filter((r) => r.key !== 'reason.weather') }))
       reason = result.reason
     } else reason = { key: 'reason.nothingEligible' }
-    // The kept outfit leads, unless the caller is looking for alternatives.
-    if (plannedOutfit && !confirmedOutfit && overrides.momentKey !== key) {
+    // Would the clothes in the wash dress this moment? Then Today says so and offers "All clean".
+    let blockedByWash = false
+    if (outfits.length === 0 && engineItems.some((i) => i.status === 'wash')) {
+      const clean = engineItems.map((i) => (i.status === 'wash' ? { ...i, status: 'active' as const } : i))
+      blockedByWash = recommend(
+        { date, items: clean, weather: weather ?? estimatedWindow('mild', 20), occasion, signals, settings: engineSettings(settings, `${date}#${key}`), recentOutfits, wornRecently },
+        data,
+        { results: 1 },
+      ).outfits.length > 0
+    }
+    // The kept outfit leads, unless the caller is looking for alternatives, or one of
+    // its items is in the wash or gone (a plan made days ago does not know the laundry).
+    const keptWearable = !!plannedOutfit && plannedOutfit.itemIds.every((id) => itemsById.get(id)?.status === 'active')
+    if (plannedOutfit && keptWearable && !confirmedOutfit && overrides.momentKey !== key) {
       const kept = toProposal(plannedOutfit)
       outfits = [kept, ...outfits.filter((o) => !sameIds(o.itemIds, kept.itemIds))]
     }
-    moments.push({ key, moment, occasion, weather, outfits, reason, plannedOutfit: plannedOutfit ?? null, confirmedOutfit: confirmedOutfit ?? null })
+    moments.push({ key, moment, occasion, weather, outfits, reason, plannedOutfit: keptWearable ? plannedOutfit! : null, confirmedOutfit: confirmedOutfit ?? null, blockedByWash })
   }
 
   return { date, settings, data, items, itemsById, forecast, moments }

@@ -82,6 +82,13 @@ export function dayTemplate(weather: WeatherWindow, occasion: Occasion, data: En
     const accept = (data.templates.occasions[occasion.id]?.outerAccept as string[] | undefined) ?? ['suit-jacket']
     template.splice(template.findIndex((s) => s.id === 'bottoms'), 0, { id: 'outer', accept: [...accept], required: true })
   }
+  // A smart meeting keeps an optional jacket slot on warm and hot days (those templates
+  // have no outer slot, so a linen blazer was never offered); recommend() makes it
+  // required on a warm day when a jacket the weather allows is owned.
+  const outerAccept = data.templates.occasions[occasion.id]?.outerAccept as string[] | undefined
+  if (outerAccept && (weather.band === 'warm' || weather.band === 'hot') && !template.some((s) => s.id === 'outer')) {
+    template.splice(template.findIndex((s) => s.id === 'bottoms'), 0, { id: 'outer', accept: [...outerAccept], required: false })
+  }
   const rain = weather.flags.includes('rain')
   // A formal event keeps its suit jacket and dress shoes in the rain.
   if (rain && !occasionRule<boolean>(occasion, 'requireSuit') && (weather.band === 'cool' || weather.band === 'cold')) {
@@ -227,6 +234,8 @@ export function weatherSoft(item: EngineItem, weather: WeatherWindow, occasion: 
   }
   if (flags.includes('spread') && windowLengthHours(occasion) >= 8 && sets.removableLayer.includes(item.subcategory)) score += 0.15
   if (item.role === 'layer') score += weather.band === 'cool' || weather.band === 'cold' ? 0.1 : weather.band === 'mild' ? 0.05 : 0
+  // A real winter coat on a cold day.
+  if (weather.band === 'cold' && item.role === 'outer' && item.warmth >= data.weatherRules.bandWarmth.cold) score += 0.1
   if (occasionRule<boolean>(occasion, 'darkPalette') && item.role !== 'belt') {
     if (isDark(palette, item.colourPrimary)) score += 0.05
     else if (isLight(palette, item.colourPrimary) && item.role !== 'base') score -= 0.05
@@ -314,7 +323,12 @@ function scoreState(items: EngineItem[], candidates: Map<string, Candidate>, ctx
   const distance = f < fMin ? fMin - f : f > fMax ? f - fMax : 0
   total -= 0.3 * distance
   // Dress for the band: the closer the outfit's insulation to the band's warmth, the better.
-  const gap = Math.abs(outfitInsulation(items) - data.weatherRules.bandWarmth[ctx.weather.band])
+  // On cold days one step warmer costs nothing (a shirt, a knit and a blazer matched
+  // the cold band exactly and beat every winter coat). Not on cool days: there the
+  // heavier knit pushed lighter layers out of the rotation.
+  const insulation = outfitInsulation(items)
+  const bandWarmth = data.weatherRules.bandWarmth[ctx.weather.band]
+  const gap = ctx.weather.band === 'cold' && insulation > bandWarmth ? Math.max(0, insulation - bandWarmth - 1) : Math.abs(insulation - bandWarmth)
   total += Math.max(-0.1, 0.1 - 0.05 * gap)
   return { style, rotation, recency, signals, weather, total }
 }
@@ -346,7 +360,8 @@ export function recommend(ctx: RecommendContext, data: EngineData, options: Reco
   const relaxed: Reason[] = []
   for (const slot of template) {
     const restricted = (slot.id === 'outer' && !slot.accept.includes('outer')) || (slot.id === 'shoes' && !slot.accept.includes('shoes'))
-    if (!restricted) continue
+    // Only a required slot is widened; an optional one may simply stay empty.
+    if (!restricted || !slot.required) continue
     // Widen a rain-restricted slot when no eligible item can fill it (e.g. every boot is suede).
     const anyFits = ctx.items.some((i) => !signals.excluded.has(i.id) && slotAccepts(slot, i) && isEligible(i, weather, occasion, settings, data, template))
     if (anyFits) continue
@@ -384,7 +399,18 @@ export function recommend(ctx: RecommendContext, data: EngineData, options: Reco
       }
     }
   }
-  const eligible = usable.filter((i) => isEligible(i, weather, occasion, settings, data, template, relax))
+  let eligible = usable.filter((i) => isEligible(i, weather, occasion, settings, data, template, relax))
+  // A cold day: when a winter coat (as warm as the cold band itself) can be worn, a
+  // lighter jacket does not take the one coat slot (a wool blazer, warmth 4, and its
+  // style pairs outscored every overcoat). Without such a coat nothing changes.
+  if (weather.band === 'cold' && !occasionRule<boolean>(occasion, 'requireSuit')) {
+    const coatSlot = template.find((s) => s.id === 'outer')
+    const winter = data.weatherRules.bandWarmth.cold
+    // Only for a slot that takes any coat: at a smart meeting the jacket is the point.
+    if (coatSlot && coatSlot.accept.includes('outer') && eligible.some((i) => i.role === 'outer' && i.warmth >= winter && slotAccepts(coatSlot, i))) {
+      eligible = eligible.filter((i) => i.role !== 'outer' || i.warmth >= winter)
+    }
+  }
   // The coat taken for warmth stays out of the outfit's formality checks.
   const coatExempt: ReadonlySet<string> = relax.has('coat') ? new Set(eligible.filter((i) => i.role === 'outer').map((i) => i.id)) : NO_RELAX
   const rotation = rotationScores(eligible, settings, ctx.date)
@@ -397,6 +423,13 @@ export function recommend(ctx: RecommendContext, data: EngineData, options: Reco
     const sty = singleItemStyle(item, data.rules, data.palette, occasion.id)
     const single = WEIGHTS.style * sty + WEIGHTS.rotation * rot + WEIGHTS.recency * rec + WEIGHTS.signals * sig + wea
     candidates.set(item.id, { item, rotation: rot, recency: rec, signals: sig, weather: wea, single, noise: seededNoise(settings.seed, item.id) })
+  }
+
+  // A smart meeting on a warm day wears its jacket when one can be worn (an optional
+  // slot stays empty otherwise: one more item lowers the mean of the style scores).
+  const warmJacket = template.find((s) => s.id === 'outer')
+  if (warmJacket && !warmJacket.required && weather.band === 'warm' && data.templates.occasions[occasion.id]?.outerAccept && eligible.some((i) => slotAccepts(warmJacket, i))) {
+    warmJacket.required = true
   }
 
   // 2. Slots (accessories expanded to two optional slots). A tie slot is filled
@@ -565,11 +598,13 @@ export function recommend(ctx: RecommendContext, data: EngineData, options: Reco
 /**
  * Accessories that need their garment (the slots fill in SLOT_ORDER, so the top
  * and the jacket are chosen first): a pocket square sits in a tailored jacket,
- * a tie goes with a collared shirt.
+ * a tie goes with a collared shirt under a blazer or suit jacket.
  */
 export function accessoryFits(item: EngineItem, outfit: EngineItem[]): boolean {
   if (item.subcategory === 'pocket-square') return outfit.some((i) => i.subcategory === 'blazer' || i.subcategory === 'suit-jacket')
-  if (item.subcategory === 'tie') return outfit.some((i) => i.subcategory === 'dress-shirt' || i.subcategory === 'casual-shirt')
+  if (item.subcategory === 'tie') {
+    return outfit.some((i) => i.subcategory === 'dress-shirt' || i.subcategory === 'casual-shirt') && outfit.some((i) => i.subcategory === 'blazer' || i.subcategory === 'suit-jacket')
+  }
   return true
 }
 

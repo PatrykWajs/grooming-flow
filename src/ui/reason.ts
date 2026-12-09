@@ -18,7 +18,7 @@ export function composeReason(reasons: Reason[], t: TFunction, labels: Labels, i
     const p = reason.params ?? {}
     switch (reason.key) {
       case 'reason.weather':
-        parts.push(Number(p.rain) >= 40 ? t('today.reason.weatherRain', { min: p.min, max: p.max, rain: p.rain }) : t('today.reason.weather', { min: p.min, max: p.max, band: labels.band(String(p.band)) }))
+        // The card already shows the weather of the moment above the outfit.
         break
       case 'reason.rain': {
         const shoes = name(p.shoes)
@@ -55,11 +55,6 @@ export function composeReason(reasons: Reason[], t: TFunction, labels: Labels, i
     }
   }
   if (parts.length === 0) return ''
-  // The weather line leads ("14–18 °C, cool: …"); without it the parts are a plain list.
-  if (reasons[0]?.key !== 'reason.weather') {
-    const text = parts.join('; ')
-    return `${text.charAt(0).toLocaleUpperCase()}${text.slice(1)}.`
-  }
-  const [first, ...rest] = parts
-  return rest.length ? `${first}: ${rest.join('; ')}.` : `${first}.`
+  const text = parts.join('; ')
+  return `${text.charAt(0).toLocaleUpperCase()}${text.slice(1)}.`
 }

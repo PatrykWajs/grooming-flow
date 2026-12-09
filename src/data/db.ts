@@ -40,6 +40,8 @@ export interface ItemRecord {
   eligibleDays: number
   wearsSinceWash: number
   wearMore: number
+  /** The day the item went to the wash (null or absent when it is not there); it comes back after `washReturnDays`. */
+  washedAt?: string | null
 }
 
 /** The fields the user reviews on a card before an item is saved. */
@@ -203,6 +205,8 @@ export interface SettingsRecord {
   lastBackupAt: string | null
   itemsSinceBackup: number
   persistGranted: boolean | null
+  /** Days an item stays in the wash before it comes back by itself (no screen; "All clean" returns everything at once). */
+  washReturnDays: number
 }
 
 export type PreferenceType = 'like' | 'dislike' | 'never-together' | 'wear-more'
@@ -305,6 +309,7 @@ export const DEFAULT_SETTINGS: SettingsRecord = {
   lastBackupAt: null,
   itemsSinceBackup: 0,
   persistGranted: null,
+  washReturnDays: 3,
 }
 
 export async function getSettings(): Promise<SettingsRecord> {
