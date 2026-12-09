@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkHardRules, effectiveFormality, matches, styleScore } from './rules'
+import { checkHardRules, effectiveFormality, matches, singleItemStyle, styleScore } from './rules'
 import { loadEngineData } from './testing/loadData'
 import type { EngineItem } from './types'
 
@@ -116,14 +116,25 @@ describe('style rules from the deck', () => {
     expect(effectiveFormality(linen, data.rules, data.palette)).toBe(effectiveFormality(whiteShirt, data.rules, data.palette) - 0.5)
   })
 
-  it('three patterned items break the pattern limit (room-014)', () => {
+  it('three patterned items pass, four break the pattern limit (room-014; Fl p078, p080; decided 2026-12-09)', () => {
     const a = item({ ...whiteShirt, id: 'a', pattern: 'stripe' })
     const b = item({ id: 'b', subcategory: 'sweater', role: 'layer', category: 'tops', colourPrimary: 'navy', pattern: 'check', material: 'knit' })
     const c = item({ ...navyChinos, id: 'c', pattern: 'print' })
-    const check = checkHardRules([a, b, c], data.rules, data.palette, 'casual', true)
-    expect(check.violations).toContain('R23')
-    const two = checkHardRules([a, b, navyChinos], data.rules, data.palette, 'casual', true)
-    expect(two.violations).not.toContain('R23')
+    const d = item({ id: 'd', subcategory: 'tie', role: 'accessory', category: 'accessories', colourPrimary: 'burgundy', pattern: 'stripe', material: 'other' })
+    expect(checkHardRules([a, b, c], data.rules, data.palette, 'casual', true).violations).not.toContain('R23')
+    expect(checkHardRules([a, b, c, d], data.rules, data.palette, 'casual', true).violations).toContain('R23')
+  })
+
+  it('shorts are avoided only where the decks and the book agree (R21, decided 2026-12-09)', () => {
+    const shorts = item({ ...navyChinos, id: 'shorts', subcategory: 'shorts', formality: 1, warmth: 1 })
+    expect(singleItemStyle(shorts, data.rules, data.palette, 'casual')).toBe(data.rules.scoring.neutral)
+    expect(singleItemStyle(shorts, data.rules, data.palette, 'date')).toBeLessThan(data.rules.scoring.neutral)
+  })
+
+  it('black and red ties and blue dress shoes are on the palettes (R47, R42, decided 2026-12-09)', () => {
+    const palette = (id: string) => data.rules.rules.find((r) => r.id === id) as { colours: string[] }
+    expect(palette('R47').colours).toEqual(expect.arrayContaining(['black', 'red']))
+    expect(palette('R42').colours).toEqual(expect.arrayContaining(['blue', 'navy']))
   })
 
   it('a necklace requires a t-shirt (s046)', () => {

@@ -1,6 +1,6 @@
 # Style rules in plain words (for the owner's review)
 
-Source: Polina's seminar deck "Grooming - Fashion Consulting & Coaching" (built on Real Men Real Style and Gentleman's Gazette), transcribed verbatim on 2026-07-12 (`s001`-`s106`) and re-captured as 107 screenshots on 2026-11-03 (all matched, no new slides). Room photos of the second session are cited as `room-NNN`. They show a second seminar deck on the room TV, not Polina's deck (found 2026-11-29), so the credit names Polina's deck and "a second seminar deck shown in the room". Rules R50-R57 (added 2026-12-08) cite the pages of that second deck as `Gn pNN` (module and page). Rules R58-R73 (added 2026-12-09) come from Alan Flusser, *Dressing the Man* (HarperCollins, 2002), cited as `Fl pNNN`: the page of the PDF file, not the printed folio; the book gives the direction, the scores are the engine's choice. Where the book and a seminar deck disagree, the deck's rule stays and the conflict is an open point below. Every rule below cites its slide. Where the deck is silent the engine scores neutral (0.5); nothing here is invented.
+Source: Polina's seminar deck "Grooming - Fashion Consulting & Coaching" (built on Real Men Real Style and Gentleman's Gazette), transcribed verbatim on 2026-07-12 (`s001`-`s106`) and re-captured as 107 screenshots on 2026-11-03 (all matched, no new slides). Room photos of the second session are cited as `room-NNN`. They show a second seminar deck on the room TV, not Polina's deck (found 2026-11-29), so the credit names Polina's deck and "a second seminar deck shown in the room". Rules R50-R57 (added 2026-12-08) cite the pages of that second deck as `Gn pNN` (module and page). Rules R58-R73 (added 2026-12-09) come from Alan Flusser, *Dressing the Man* (HarperCollins, 2002), cited as `Fl pNNN`: the page of the PDF file, not the printed folio; the book gives the direction, the scores are the engine's choice. Where the sources disagreed, § I records the decision of 2026-12-09. Every rule below cites its slide. Where the deck is silent the engine scores neutral (0.5); nothing here is invented.
 
 Scores: a pair score near 1 means "the deck recommends this together", near 0 "the deck advises against it"; 0.5 is neutral. Hard rules reject an outfit outright. The weight of the whole style block in the final ranking is 40 %.
 
@@ -122,22 +122,20 @@ Every approval scores 0.9: the engine averages the pair scores, so an approval b
 - Considered and not added: brown suede shoes with grey flannels (`Fl p213`) and white bucks with khakis (`Fl p219`) are already covered by R15; the striped tie with a check jacket (`Fl p166`) is not clear on the page; the colour-family rule for separates (`Fl p272`), the sport-coat palette (`Fl p275`) and the formal coat colours (`Fl p257`) need choices the book does not make; formality adjusts for shirt colour and darker trousers (`Fl p150`, `Fl p284`) would feed the hard R27 check with step sizes the book does not give.
 - Not representable (the app does not know it): complexion and contrast (`Fl p025`-`Fl p038`), body proportion, fit, cut and lapel or tie width (`Fl p041`-`Fl p066`, `Fl p086`-`Fl p101`), pattern scale (`Fl p072`-`Fl p080`), collar types, socks, braces and waistcoats, metals and jewellery, the black-tie kit (`Fl p247`-`Fl p264`).
 
-## I. Open points for the owner
+## I. Decided 2026-12-09 (the owner: "decide them yourself based on what's best"; Claude, with the Fable advisor)
 
-1. R23: stop at two patterned items (engine) or allow three as the deck does "with care"?
-2. R40: should a trench over a suit be rejected outright instead of scoring 0.4?
-3. The shoe-by-belt matrix (`room-026`) is read from the photo and encoded in R01/R02; confirm the two-family simplification (black family, brown family) is enough, or ask for the full nine-by-seven grid.
-4. Any house rule the deck does not carry (for example a colour you never wear) goes in as a new numbered rule with `slide: "owner"`.
+Rule of the decisions: where two of the three sources agree (Polina's deck, the second deck, Flusser), that side wins, unless the looser rule needs data the engine lacks (pattern scale, garment cut) or loosens a hard rule; then the stricter rule stays.
+1. **Three patterns (former points 1 and 10): allowed.** R23 now stops at three patterned items, four break it. The second deck ("two or three patterns, with care", `room-014`) and Flusser ("three plaids or three stripes falls very much within the parameters of traditional elegance", `Fl p080`) agree; R22c still scores each pattern pair low, so such outfits stay rare (3-4 of 300 test cases).
+2. **Pattern with pattern (former point 11): R22c stays 0.35.** Flusser makes success depend on the pattern sizes, which the app cannot see, and no source gives a number.
+3. **A suit with a T-shirt (former points 5 and 12): not allowed; R27 stays.** The second deck (`G4 p62`, `G4 p68`) and Flusser (`Fl p102`, `Fl p278`) allow it, but both looks depend on the cut (Flusser rejects the padded suits of the seventies) and the deck's look also needs sneakers under a suit; loosening the hard formality rule twice would also let a suit, a T-shirt and dress shoes through. The one point where two sources lose.
+4. **Tie colours (former points 8 and 13): black and red added to R47.** Black has two sources (`G4 p36`, `Fl p167`), red has Flusser (`Fl p102`) and removes a contradiction with R62. Brown (one source) is not added. Flusser's preference for solid ties is not encoded: the engine reads the tie's colour, not its pattern, here.
+5. **Shorts (former points 6 and 14): normal at casual, home, gym and travel.** R21 still scores them 0.3 at bar, evening and date; office and smart exclude them already. The second deck (`G4 p9`, `G3 p50`-`G3 p54`) and Flusser (`Fl p120`) agree. The weather keeps them out of cool and cold days.
+6. **Dress-shoe colours (former points 7 and 15): blue and navy added to R42.** From the second deck (`G3 p152`, `G3 p63`); the owner's shopping list has a blue loafer. White bucks with khakis (`Fl p219`) are not added: one source, a summer shoe.
+7. **R15 (former point 16): stays.** Tan shoes with a navy suit and black shoes with casual trousers rest on Flusser alone (`Fl p203`, `Fl p287`), and the proposed rule would also mark black sneakers and boots with jeans.
+8. **R40, the trench over a suit (former point 2): no change.** The outfit has one coat slot, so a trench never goes over a suit jacket; the rule only matters once a second coat slot exists (deferred review finding #13).
+9. **The two-family belt grid (former point 3): kept.** R50 (2026-12-08) already encodes the shade rows of the grid that the palette can show.
+10. **Cognac and the boat shoe (former point 9): not added.** A new colour or type changes the classifier's labels and needs new prompt embeddings; it waits for the owner's own photos.
 
-5. R27 against `G4 p62`, `G4 p68`: the second deck shows a suit with a T-shirt and white sneakers; the app rejects that spread. Keep the rule or allow it?
-6. R21 against `G4 p9`, `G3 p50`-`G3 p54`: the second deck treats shorts as normal ultra-casual wear; the app avoids them (0.3). Which deck wins?
-7. R42 against `G3 p152`, `G3 p63`: the second deck shows blue dress shoes; the app scores them 0.4. Raise them?
-8. R47 against `G4 p36`: the second deck captions a black tie and a brown tie with a burgundy suit; the app's tie colours have neither.
-9. The palette has no cognac and the taxonomy has no boat shoe (`G3 p152`): add them? A boat shoe filed as a loafer gets R01b, which rejects the fabric belts the grid allows for it.
-10. R23 against `Fl p078`-`Fl p081`: Flusser calls three patterns "within the parameters of traditional elegance"; the app stops at two (point 1). Allow three?
-11. R22c against `Fl p067`, `Fl p071`: Flusser says pattern-on-pattern works when the scales differ; the app scores any two patterns 0.35 and cannot see scale. Raise R22c to neutral?
-12. R27 against `Fl p102`, `Fl p278`: Flusser also allows a suit with a T-shirt or a turtleneck (point 5).
-13. R47 against `Fl p041`, `Fl p167`: Flusser makes the solid tie the sophisticated choice and names solid black and red ties; the deck prefers a subtle pattern and its tie colours have neither black nor red.
-14. R21 against `Fl p120`: Flusser accepts shorts with a navy blazer (point 6).
-15. R42 against `Fl p219`: Flusser treats white suede bucks with khakis as a summer classic; the app scores white dress shoes 0.4 (point 7).
-16. R15 against `Fl p203`, `Fl p287`: Flusser discourages tan shoes with a navy suit and black shoes with casual trousers; R15 scores both 0.9.
+## Open points for the owner
+
+1. Any house rule no source carries (for example a colour you never wear) goes in as a new numbered rule with `slide: "owner"`.
