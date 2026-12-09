@@ -113,9 +113,14 @@ function cleanSettings(raw: Record<string, unknown>): Record<string, unknown> {
     if (key === 'id' || !(key in raw)) continue
     if (sameShape(raw[key], fallback)) out[key] = raw[key]
   }
-  // A position is kept to two decimals (about 1 km), as the app stores it.
-  if (typeof out.lat === 'number') out.lat = roundCoord(out.lat as number)
-  if (typeof out.lon === 'number') out.lon = roundCoord(out.lon as number)
+  // A position is a number or nothing, kept to two decimals (about 1 km), as the app stores it.
+  for (const key of ['lat', 'lon'] as const) {
+    if (!(key in out)) continue
+    out[key] = typeof out[key] === 'number' && Number.isFinite(out[key]) ? roundCoord(out[key] as number) : null
+  }
+  for (const key of ['lastBackupAt', 'persistGranted'] as const) {
+    if (key in out && out[key] !== null && typeof out[key] !== (key === 'lastBackupAt' ? 'string' : 'boolean')) delete out[key]
+  }
   return out
 }
 

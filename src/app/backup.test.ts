@@ -73,4 +73,16 @@ describe('restore cannot break the app (security pass 2026-12-09)', () => {
     expect(settings.onboarded).toBe(true)
     expect(settings.injected).toBeUndefined()
   })
+
+  it('a position that is not a number is dropped, not stored as text', async () => {
+    const { zipSync: zip } = await import('fflate')
+    const json = { app: 'groomingflow', version: 2, exportedAt: '2026-12-09T10:00:00Z', items: [], outfits: [], moments: [], wearEntries: [], occasions: [], preferences: [], blobs: [],
+      settings: [{ id: 'settings', lat: 'x', lon: 23.7, lastBackupAt: 5, persistGranted: 'yes' }] }
+    await importBackup(new Blob([zip({ 'data.json': strToU8(JSON.stringify(json)) }) as BlobPart]))
+    const settings = (await db.settings.get('settings'))! as unknown as Record<string, unknown>
+    expect(settings.lat).toBeNull()
+    expect(settings.lon).toBe(23.7)
+    expect(settings.lastBackupAt).toBeNull()
+    expect(settings.persistGranted).toBeNull()
+  })
 })

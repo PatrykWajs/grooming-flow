@@ -7,6 +7,7 @@
 import { confirmMoment, createMoment, deleteMoment, momentsBetween, momentsOn, saveOutfit, shiftDate, unconfirmMoment, updateMoment, wearContext, type CheckinSettings } from '../data/checkin'
 import { db, getSettings, newId, nowIso, today as todayDate, updateSettings, type ItemRecord, type MomentRecord, type OutfitRecord, type PreferenceRecord, type SettingsRecord } from '../data/db'
 import { returnFromWash, toEngineItem } from '../data/items'
+import { roundCoord } from './backup'
 import { emptySignals } from '../engine/context'
 import { loadEngineData } from '../engine/data'
 import { planSequence, type PlanHistory, type PlanStep } from '../engine/plan'
@@ -119,13 +120,14 @@ export function weatherForWindow(forecast: ForecastResult | null, date: string, 
 export async function refreshForecast(): Promise<boolean> {
   const settings = await getSettings()
   if (settings.lat == null || settings.lon == null) return false
-  const result = await getForecast(openMeteo, settings.lat, settings.lon, true)
+  const result = await getForecast(openMeteo, roundCoord(settings.lat), roundCoord(settings.lon), true)
   return !!result && !result.stale
 }
 
 async function forecastFor(settings: SettingsRecord): Promise<ForecastResult | null> {
   if (settings.lat == null || settings.lon == null) return null
-  return getForecast(openMeteo, settings.lat, settings.lon)
+  // Rounded again here: a position stored before 2026-12-09 is still exact on the phone.
+  return getForecast(openMeteo, roundCoord(settings.lat), roundCoord(settings.lon))
 }
 
 function engineSettings(settings: SettingsRecord, seed: string): RecommendSettings {
@@ -273,7 +275,21 @@ export async function alternativesFor(day: DayModel, view: MomentView, outfit: O
   const seen = new Set<string>()
   const out: OutfitProposal[] = []
   const kept = new Set(locked)
-  for (const o of target?.outfits ?? []) {
+  const accessorySlot = (s: string) => s.startsWith('accessory-')
+  for (const found of target?.outfits ?? []) {
+    let o = found
+    // The engine binds the kept accessory to the first accessory slot it fits, so the new
+    // one can land in the other accessory slot: swap the two slot ids back (the first
+    // accessory tile offered nothing, the second offered five).
+    if (accessorySlot(slotId) && (!o.slots[slotId] || kept.has(o.slots[slotId]))) {
+      const other = Object.keys(o.slots).find((s) => s !== slotId && accessorySlot(s) && !kept.has(o.slots[s]))
+      if (other) {
+        const slots = { ...o.slots, [slotId]: o.slots[other] }
+        if (o.slots[slotId]) slots[other] = o.slots[slotId]
+        else delete slots[other]
+        o = { ...o, slots }
+      }
+    }
     const id = o.slots[slotId]
     if (!id || seen.has(id)) continue
     // Not an item already worn elsewhere in this outfit (a second accessory slot offered its twin).
