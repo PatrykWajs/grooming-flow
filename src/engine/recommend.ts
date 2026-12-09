@@ -413,6 +413,15 @@ export function recommend(ctx: RecommendContext, data: EngineData, options: Reco
       (i) => i.subcategory === 'suit-trousers' && (jacket.setId ? i.setId === jacket.setId : !i.setId && i.colourPrimary === jacket.colourPrimary),
     )
 
+  const suitJacketFits = (jacket: EngineItem, outfit: EngineItem[]): boolean => {
+    const bottoms = outfit.find((i) => i.role === 'bottoms')
+    if (!bottoms) return true
+    const own = suitTrousersFor(jacket)
+    if (own.length) return own.some((i) => i.id === bottoms.id)
+    if (bottoms.subcategory !== 'suit-trousers') return true
+    return jacket.setId ? bottoms.setId === jacket.setId : !bottoms.setId && bottoms.colourPrimary === jacket.colourPrimary
+  }
+
   // 3. Candidates per slot, pre-ranked by their single-item score.
   // Each locked item holds one slot (a locked tie or accessory was forced into
   // the tie slot and both accessory slots at once, which left no outfit).
@@ -443,6 +452,9 @@ export function recommend(ctx: RecommendContext, data: EngineData, options: Reco
         if (state.items.some((i) => signals.neverTogether.has(pairKey(i.id, item.id)))) continue
         if (slot.id.startsWith('accessory-') && state.items.some((i) => i.role === 'accessory' && i.subcategory === item.subcategory)) continue
         if (!accessoryFits(item, state.items)) continue
+        // A suit jacket only over its own trousers (bottoms fill before the jacket): checked here,
+        // not only at the end, or dead states can fill the beam and leave no complete outfit.
+        if (item.subcategory === 'suit-jacket' && !suitJacketFits(item, state.items)) continue
         const items = [...state.items, item]
         if (!checkHardRules(items, data.rules, data.palette, occasion.id, false, coatExempt).ok) continue
         next.push({ slots: { ...state.slots, [slot.id]: item.id }, items, score: scoreState(items, candidates, ctx, data) })

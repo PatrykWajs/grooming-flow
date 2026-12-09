@@ -160,7 +160,7 @@
     "deleteAllHint": "Γράψε DELETE για να σβηστούν ντουλάπα, ιστορικό και ρυθμίσεις από τη συσκευή.",
     "deleted": "Όλα διαγράφηκαν.",
     "privacy": { "title": "Απόρρητο", "body": "Όλα μένουν σε αυτή τη συσκευή: φωτογραφίες, ντουλάπα, ιστορικό. Χωρίς λογαριασμό, χωρίς analytics, χωρίς cookies. Οι μόνες συνδέσεις είναι η πρόγνωση (Open-Meteo) και το κατέβασμα των μοντέλων (Hugging Face) και του runtime τους (jsDelivr) την πρώτη φορά." },
-    "attribution": "Δεδομένα καιρού από Open-Meteo.com (CC BY 4.0). Κανόνες στυλ από το σεμινάριο Grooming της Πωλίνας (Real Men Real Style, Gentleman's Gazette) και από μια δεύτερη παρουσίαση σεμιναρίου Grooming.",
+    "attribution": "Δεδομένα καιρού από Open-Meteo.com (CC BY 4.0). Κανόνες στυλ από το σεμινάριο Grooming της Πωλίνας (Real Men Real Style, Gentleman's Gazette), από μια δεύτερη παρουσίαση σεμιναρίου Grooming και από το βιβλίο του Alan Flusser Dressing the Man.",
     "version": "Έκδοση {{version}}",
     "phone": "Αυτό το κινητό: {{backend}}, {{installed}}"
   },

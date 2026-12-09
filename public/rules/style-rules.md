@@ -1,6 +1,6 @@
 # Style rules in plain words (for the owner's review)
 
-Source: Polina's seminar deck "Grooming - Fashion Consulting & Coaching" (built on Real Men Real Style and Gentleman's Gazette), transcribed verbatim on 2026-07-12 (`s001`-`s106`) and re-captured as 107 screenshots on 2026-11-03 (all matched, no new slides). Room photos of the second session are cited as `room-NNN`. They show a second seminar deck on the room TV, not Polina's deck (found 2026-11-29), so the credit names Polina's deck and "a second seminar deck shown in the room". Rules R50-R57 (added 2026-12-08) cite the pages of that second deck as `Gn pNN` (module and page). Every rule below cites its slide. Where the deck is silent the engine scores neutral (0.5); nothing here is invented.
+Source: Polina's seminar deck "Grooming - Fashion Consulting & Coaching" (built on Real Men Real Style and Gentleman's Gazette), transcribed verbatim on 2026-07-12 (`s001`-`s106`) and re-captured as 107 screenshots on 2026-11-03 (all matched, no new slides). Room photos of the second session are cited as `room-NNN`. They show a second seminar deck on the room TV, not Polina's deck (found 2026-11-29), so the credit names Polina's deck and "a second seminar deck shown in the room". Rules R50-R57 (added 2026-12-08) cite the pages of that second deck as `Gn pNN` (module and page). Rules R58-R73 (added 2026-12-09) come from Alan Flusser, *Dressing the Man* (HarperCollins, 2002), cited as `Fl pNNN`: the page of the PDF file, not the printed folio; the book gives the direction, the scores are the engine's choice. Where the book and a seminar deck disagree, the deck's rule stays and the conflict is an open point below. Every rule below cites its slide. Where the deck is silent the engine scores neutral (0.5); nothing here is invented.
 
 Scores: a pair score near 1 means "the deck recommends this together", near 0 "the deck advises against it"; 0.5 is neutral. Hard rules reject an outfit outright. The weight of the whole style block in the final ranking is 40 %.
 
@@ -99,6 +99,29 @@ Shirt and trouser fit (`s061`-`s063`, `s076`, `s089`, `s090`), jacket sleeves an
 - **R56 (formality adjust)** A linen shirt is half a step more casual (-0.5): "casual summer wear". `G2 p10`
 - **R57 (weather, soft)** On hot days a synthetic top or trousers scores 0.1 lower: polyester "suits hot days less". Gym wear is exempt. Lives in the engine's weather code, not in the JSON. `G2 p11`
 
+## K. From Flusser, *Dressing the Man* (added 2026-12-09, all soft)
+
+Every approval scores 0.9: the engine averages the pair scores, so an approval below the outfit's other pairs would lower it.
+- **R58 (pair)** A pocket square in a blazer or suit jacket; the white one is the standard. "Without some form of pocket rigging, an outside breast pocket appears superfluous". `Fl p041`, `Fl p052`, `Fl p226`
+- **R59 (pair)** The oxford or blucher (derby) lace-up is the shoe for a suit. `Fl p053`
+- **R60 (palette)** Suit colours: navy, blue, charcoal, grey, light grey, brown, dark brown, tan, cream. A listed colour is neutral (0.5), another colour scores 0.35. `Fl p102`, `Fl p106`-`Fl p108`
+- **R61 (pair)** A grey or charcoal suit takes ties of every description; charcoal with a dark tie. `Fl p102`, `Fl p105`
+- **R62 (pair)** Navy suit, white shirt, red tie. `Fl p102`
+- **R63 (pair)** A navy jacket over white or cream trousers. `Fl p102`, `Fl p119`
+- **R64 (pair)** Grey trousers (flannel or worsted) go with every sport coat. `Fl p122`, `Fl p123`, `Fl p276`
+- **R65 (pair)** The navy blazer over dress trousers or jeans. `Fl p120`
+- **R66 (pair)** A patterned jacket over solid trousers. `Fl p124`
+- **R67 (pair)** The business-casual sport coat: with pressed dress trousers (a), over a collared knit or a turtleneck (b). `Fl p275`, `Fl p278`
+- **R68 (pair)** Without a jacket: a V-neck or a cardigan over the shirt (a); a patterned woven top over a solid bottom (b). `Fl p286`
+- **R69** A knit polo looks more businesslike with dress trousers (a, pair); at the office, a smart meeting and a formal event the shirt is collared, so a T-shirt or a henley scores 0.6 there (b, avoid). `Fl p284`
+- **R70 (lightness)** The belt is as dark as the trousers or darker: darker 0.8, equal 0.6, lighter 0.4. Applies to dress and suit trousers and every belt. `Fl p239`
+- **R71 (pair)** A solid tie calms a patterned shirt or jacket (a); a plaid tie with a stripe (b). `Fl p167`
+- **R72 (palette)** Dress shirts: white, light blue, blue, pink. A listed colour is neutral, another colour scores 0.35. `Fl p150`, `Fl p151`
+- **R73 (avoid)** At a formal event the shoes are black calf: other colours score 0.5 (formal only). `Fl p252`
+- Engine changes made with these rules: an avoid rule always pre-ranks its item below an item with no rule (a 0.6 avoid had lifted T-shirts at the office); a suit jacket is checked against its own trousers while the outfit is built, not only at the end (3 meeting cases had no outfit).
+- Considered and not added: brown suede shoes with grey flannels (`Fl p213`) and white bucks with khakis (`Fl p219`) are already covered by R15; the striped tie with a check jacket (`Fl p166`) is not clear on the page; the colour-family rule for separates (`Fl p272`), the sport-coat palette (`Fl p275`) and the formal coat colours (`Fl p257`) need choices the book does not make; formality adjusts for shirt colour and darker trousers (`Fl p150`, `Fl p284`) would feed the hard R27 check with step sizes the book does not give.
+- Not representable (the app does not know it): complexion and contrast (`Fl p025`-`Fl p038`), body proportion, fit, cut and lapel or tie width (`Fl p041`-`Fl p066`, `Fl p086`-`Fl p101`), pattern scale (`Fl p072`-`Fl p080`), collar types, socks, braces and waistcoats, metals and jewellery, the black-tie kit (`Fl p247`-`Fl p264`).
+
 ## I. Open points for the owner
 
 1. R23: stop at two patterned items (engine) or allow three as the deck does "with care"?
@@ -111,3 +134,10 @@ Shirt and trouser fit (`s061`-`s063`, `s076`, `s089`, `s090`), jacket sleeves an
 7. R42 against `G3 p152`, `G3 p63`: the second deck shows blue dress shoes; the app scores them 0.4. Raise them?
 8. R47 against `G4 p36`: the second deck captions a black tie and a brown tie with a burgundy suit; the app's tie colours have neither.
 9. The palette has no cognac and the taxonomy has no boat shoe (`G3 p152`): add them? A boat shoe filed as a loafer gets R01b, which rejects the fabric belts the grid allows for it.
+10. R23 against `Fl p078`-`Fl p081`: Flusser calls three patterns "within the parameters of traditional elegance"; the app stops at two (point 1). Allow three?
+11. R22c against `Fl p067`, `Fl p071`: Flusser says pattern-on-pattern works when the scales differ; the app scores any two patterns 0.35 and cannot see scale. Raise R22c to neutral?
+12. R27 against `Fl p102`, `Fl p278`: Flusser also allows a suit with a T-shirt or a turtleneck (point 5).
+13. R47 against `Fl p041`, `Fl p167`: Flusser makes the solid tie the sophisticated choice and names solid black and red ties; the deck prefers a subtle pattern and its tie colours have neither black nor red.
+14. R21 against `Fl p120`: Flusser accepts shorts with a navy blazer (point 6).
+15. R42 against `Fl p219`: Flusser treats white suede bucks with khakis as a summer classic; the app scores white dress shoes 0.4 (point 7).
+16. R15 against `Fl p203`, `Fl p287`: Flusser discourages tan shoes with a navy suit and black shoes with casual trousers; R15 scores both 0.9.

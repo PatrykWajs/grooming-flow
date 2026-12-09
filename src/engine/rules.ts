@@ -285,7 +285,8 @@ export function singleItemStyle(item: EngineItem, rules: StyleRules, palette: Pa
       scores.push(rule.colours.includes(item.colourPrimary) ? (rule.inside ?? 0.75) : (rule.outside ?? 0.4))
     }
     if (rule.type === 'avoid' && !rule.occasions?.includes(occasionId) && matches(rule.a, item, palette)) {
-      scores.push(rule.score)
+      // Always below neutral: an avoid scored 0.6 used to lift the item above every item with no rule.
+      scores.push(rules.scoring.neutral * rule.score)
     }
   }
   return scores.length ? mean(scores) : rules.scoring.neutral
