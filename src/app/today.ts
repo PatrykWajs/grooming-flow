@@ -290,6 +290,16 @@ export async function alternativesFor(day: DayModel, view: MomentView, outfit: O
         o = { ...o, slots }
       }
     }
+    // Kept accessories stay where they were on the card (the engine may list them the other way round).
+    for (const [s, keptId] of Object.entries(outfit.slots)) {
+      if (!accessorySlot(s) || s === slotId || o.slots[s] === keptId) continue
+      const at = Object.keys(o.slots).find((x) => accessorySlot(x) && o.slots[x] === keptId)
+      if (!at) continue
+      const slots = { ...o.slots, [s]: keptId }
+      if (o.slots[s]) slots[at] = o.slots[s]
+      else delete slots[at]
+      o = { ...o, slots }
+    }
     const id = o.slots[slotId]
     if (!id || seen.has(id)) continue
     // Not an item already worn elsewhere in this outfit (a second accessory slot offered its twin).

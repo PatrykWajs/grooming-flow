@@ -350,6 +350,20 @@ function sameOutfit(a: string[], b: string[]): boolean {
  * Pure: same context, same result.
  */
 export function recommend(ctx: RecommendContext, data: EngineData, options: RecommendOptions = {}): RecommendResult {
+  const first = recommendOnce(ctx, data, options)
+  // No complete outfit although every slot has candidates: the 12-wide beam can drop
+  // all complete outfits when history shifts the scores (a 14-day plan left rainy
+  // meeting days empty). Search once more, wider; only the rare failing day pays.
+  if (first.outfits.length === 0 && first.reason?.key === 'reason.noCombination') {
+    for (const width of [48, 160]) {
+      const wider = recommendOnce(ctx, data, { ...options, beamWidth: width, perSlot: Math.max(options.perSlot ?? 8, 16) })
+      if (wider.outfits.length > 0) return wider
+    }
+  }
+  return first
+}
+
+function recommendOnce(ctx: RecommendContext, data: EngineData, options: RecommendOptions = {}): RecommendResult {
   const beamWidth = options.beamWidth ?? 12
   const perSlot = options.perSlot ?? 8
   const results = options.results ?? 6
@@ -455,6 +469,14 @@ export function recommend(ctx: RecommendContext, data: EngineData, options: Reco
     return jacket.setId ? bottoms.setId === jacket.setId : !bottoms.setId && bottoms.colourPrimary === jacket.colourPrimary
   }
 
+  const outerSlotNow = slots.find((x) => x.id === 'outer')
+  const linkedJacketFits = (trousers: EngineItem): boolean =>
+    !!outerSlotNow && eligible.some((i) => i.setId === trousers.setId && i.subcategory === 'suit-jacket' && slotAccepts(outerSlotNow, i))
+  const outerFitsLinkedTrousers = (outer: EngineItem, outfit: EngineItem[]): boolean => {
+    const trousers = outfit.find((i) => i.subcategory === 'suit-trousers' && i.setId)
+    return !trousers || outer.setId === trousers.setId
+  }
+
   // 3. Candidates per slot, pre-ranked by their single-item score.
   // Each locked item holds one slot (a locked tie or accessory was forced into
   // the tie slot and both accessory slots at once, which left no outfit).
@@ -488,6 +510,12 @@ export function recommend(ctx: RecommendContext, data: EngineData, options: Reco
         // A suit jacket only over its own trousers (bottoms fill before the jacket): checked here,
         // not only at the end, or dead states can fill the beam and leave no complete outfit.
         if (item.subcategory === 'suit-jacket' && !suitJacketFits(item, state.items)) continue
+        // Linked suit trousers only when their own jacket can take the coat slot today, and
+        // then the coat slot takes only that jacket (on a rainy meeting day the slot takes
+        // rain coats only, every outfit with linked suit trousers died at the end, and
+        // they had filled the beam: a 14-day plan left two days empty).
+        if (item.subcategory === 'suit-trousers' && item.setId && !linkedJacketFits(item)) continue
+        if (item.role === 'outer' && !outerFitsLinkedTrousers(item, state.items)) continue
         const items = [...state.items, item]
         if (!checkHardRules(items, data.rules, data.palette, occasion.id, false, coatExempt).ok) continue
         next.push({ slots: { ...state.slots, [slot.id]: item.id }, items, score: scoreState(items, candidates, ctx, data) })

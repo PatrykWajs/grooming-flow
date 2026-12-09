@@ -219,3 +219,21 @@ describe('QA 2026-12-09, second pass', () => {
     expect(r.outfits[0].reasons.map((x) => x.key)).not.toContain('reason.slotRelaxed')
   })
 })
+
+describe('linked suit trousers on a rainy meeting day (QA 2026-12-09, the "9 of 14 planned" cause)', () => {
+  it('a 14-day smart-meeting plan over cold rain, mild, warm, hot and cool rain leaves no day empty (124-item QA wardrobe)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { planSequence } = await import('./plan')
+    const { DEFAULT_SETTINGS } = await import('./context')
+    const raw = JSON.parse(readFileSync(new URL('./testing/qa-wardrobe-124.json', import.meta.url), 'utf8')) as EngineItem[]
+    const items = raw.map((r) => ({ ...r, role: findSubcategory(data.taxonomy, r.subcategory)!.sub.role })) as EngineItem[]
+    const occasionSmart = occasion('smart')
+    const profile = (d: number): [BandId, number, boolean] => (d <= 2 ? ['cool', 14, false] : d <= 4 ? ['cold', 7, true] : d <= 7 ? ['mild', 20, false] : d <= 10 ? ['warm', 26, false] : d <= 13 ? ['hot', 31, false] : ['cool', 13, true])
+    const steps = Array.from({ length: 14 }, (_, i) => {
+      const [band, temp, rain] = profile(i + 1)
+      return { key: `k${i}`, date: `2026-12-${String(10 + i).padStart(2, '0')}`, occasion: occasionSmart, weather: wx(band, temp, rain) }
+    })
+    const results = planSequence(steps, items, data, { ...DEFAULT_SETTINGS, seed: 's' }, { events: [], recentOutfits: [] }, { results: 3 })
+    expect(results.filter((r) => !r.outfit).map((r) => r.key)).toEqual([])
+  })
+})
